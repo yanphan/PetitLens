@@ -26,3 +26,8 @@ dist-ssr
 # Spikes
 spikes/*/target/
 spikes/*/out/
+
+# Raw dataset and generated asset packs (published as release assets, not committed)
+petit_planet_vi_dataset_*.zip
+data-raw/
+dist-assets/
