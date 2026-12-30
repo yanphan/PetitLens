@@ -74,6 +74,22 @@ Cá và côn trùng: không cần săn riêng. Bắt được con nào thì cứ
 
 ## 4. Cách thu
 
+Lệnh cho từng phiên (chạy trong PowerShell, từ thư mục dự án):
+
+```powershell
+cd spikes\capture-probe
+$probe = ".\target\release\capture-probe.exe"
+$out = "D:\Code\Projects\Personal\collection_data\toasts"
+
+& $probe record --session a-flowers --out $out      # Phiên A
+& $probe record --session b-wood-stone --out $out   # Phiên B
+& $probe record --session c-beach --out $out        # Phiên C
+& $probe record --session w-windowed --out $out     # Phiên Cửa Sổ
+```
+
+Mỗi lệnh chạy tối đa 10 phút, dừng sớm bằng Ctrl+C. Công cụ tự tạm dừng khi game không ở tiền cảnh, nên có thể chạy lệnh rồi mới chuyển sang game. Mỗi lần lưu ảnh, PowerShell in một dòng `saved #NNN`. Chạy lại cùng tên phiên thì ảnh được đánh số tiếp, không ghi đè.
+
+
 - Mỗi phiên là một lần chạy công cụ, khoảng 5 phút. Game để ở **Toàn Màn Hình Không Viền**.
 - Công cụ tự lưu ảnh vùng toast mỗi khi có dòng chữ sáng mới xuất hiện. Người chơi không phải bấm gì.
 - Trong mỗi phiên:
