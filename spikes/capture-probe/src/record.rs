@@ -45,6 +45,8 @@ pub struct RecordOptions {
     pub game_exe: String,
     pub out_dir: PathBuf,
     pub session: String,
+    /// ROI in the 1280x720 reference frame (default: MaaPetit's toast ROI).
+    pub roi_ref: (u32, u32, u32, u32),
 }
 
 pub fn run(options: &RecordOptions) -> Result<()> {
@@ -61,6 +63,7 @@ pub fn run(options: &RecordOptions) -> Result<()> {
     let (device, context, adapter_name) = gpu::create_device(options.adapter)?;
     let recorder = Arc::new(Mutex::new(Recorder {
         readback: Readback::new(device.clone(), context),
+        roi_ref: options.roi_ref,
         interval: Duration::from_millis(options.interval_ms),
         last_processed: None,
         game: None,
@@ -229,6 +232,7 @@ impl Mask {
 
 struct Recorder {
     readback: Readback,
+    roi_ref: (u32, u32, u32, u32),
     interval: Duration,
     last_processed: Option<Instant>,
     game: Option<GameArea>,
@@ -261,7 +265,7 @@ impl Recorder {
         self.processed += 1;
 
         let texture = FrameTexture::from_frame(frame)?;
-        let roi = gpu::toast_roi(game.region, texture.width, texture.height);
+        let roi = gpu::toast_roi(self.roi_ref, game.region, texture.width, texture.height);
         let (rgb, _) = self.readback.read(&texture, roi, "roi")?;
         let mask = Mask::from_rgb(&rgb, roi.w, roi.h);
         let coverage = mask.coverage();
