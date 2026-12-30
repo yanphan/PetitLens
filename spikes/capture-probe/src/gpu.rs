@@ -32,8 +32,11 @@ use windows::core::{Error, IInspectable, Interface, Result, factory};
 use crate::monitors::{Monitor, wide_to_string};
 use crate::pixels::{self, PixelKind, RegionStats};
 
-/// Toast stack ROI from MaaPetit, in the 1280x720 reference frame.
-pub const TOAST_ROI_REF: (u32, u32, u32, u32) = (64, 326, 450, 128);
+/// Toast stack ROI in the 1280x720 reference frame, measured on the Vietnamese client.
+/// Line 1 (and single toasts) sits at y 406-422, line 2 at y 457-473; text starts at x 77
+/// with the item icon to its left. The height leaves room for a third line. MaaPetit's
+/// ROI (64, 326, 450, 128) ends at y 454 and misses line 2.
+pub const TOAST_ROI_REF: (u32, u32, u32, u32) = (16, 385, 400, 150);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Region {

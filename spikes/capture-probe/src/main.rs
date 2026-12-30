@@ -41,7 +41,7 @@ RECORD OPTIONS:
   --game EXE            Game executable to follow (default: PetitPlanet.exe)
   --seconds N           Maximum run time (default: 600)
   --interval-ms N       Process at most one frame per N ms (default: 150)
-  --roi-ref X,Y,W,H     ROI in the 1280x720 reference frame (default: 64,326,450,128)
+  --roi-ref X,Y,W,H     ROI in the 1280x720 reference frame (default: 16,385,400,150)
   --monitor N, --adapter N, --out DIR   As for capture (default out: out/record)
 ";
 

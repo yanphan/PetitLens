@@ -35,7 +35,7 @@ const NEW_XOR: f32 = 0.30;
 const GONE_FRAMES: u32 = 2;
 /// Only the left part of the ROI is scanned: toast lines start at the left edge, while
 /// interaction prompts (cream circles) can appear on the right.
-const TEXT_COLUMNS_SHARE: f32 = 0.75;
+const TEXT_COLUMNS_SHARE: f32 = 0.85;
 
 pub struct RecordOptions {
     pub monitor: Option<usize>,

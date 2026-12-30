@@ -42,8 +42,19 @@ Kiểm tra tiền cảnh (`GetForegroundWindow` + tra tên tiến trình): p50 k
 
 ### Toast vật phẩm
 
-- Mỗi toast hiện khoảng **1 giây**, theo quan sát của người chơi. Nội dung là tên vật phẩm, chữ trắng trên dải nền tối mờ, dạng "Thảo Đường Hoàng Đế Tím".
+- Mỗi toast hiện khoảng **1 giây**, theo quan sát của người chơi. Nội dung chỉ có tên vật phẩm (không kèm số lượng), chữ trắng, có icon vật phẩm bên trái, dạng "Thảo Đường Hoàng Đế Tím".
 - Ở khoảng 250 ms, mỗi toast được lấy mẫu 3 đến 4 lần.
+- Khi nhặt dồn, toast xếp chồng **tối đa 2 dòng** (theo quan sát của người chơi). Dòng mới hiện **bên dưới** dòng cũ.
+- Vị trí đo trên hệ 1280x720 (bản tiếng Việt, 1920x1080):
+
+  | Thành phần | Vị trí |
+  | --- | --- |
+  | Dòng 1, cũng là vị trí của toast đơn | y 406–422 |
+  | Dòng 2 | y 457–473 (cách dòng 1 là 51) |
+  | Chữ bắt đầu | x 77, icon nằm bên trái |
+  | Dòng chữ HUD cố định "Xem Tính Năng Có Thể Theo Dấu" | y 197–209 |
+
+- **ROI của MaaPetit `(64, 326, 450, 128)` kết thúc ở y 454, nên cắt mất dòng 2.** ROI mới: `(16, 385, 400, 150)`, chứa đủ 2 dòng, icon, và chừa chỗ cho dòng 3. Nút tương tác màu kem có thể hiện ở phía phải (từ khoảng x 430), nên bộ lọc chữ chỉ quét 85% bên trái của ROI.
 
 ## 2. Bước 0.2: tín hiệu và dữ liệu
 
@@ -75,12 +86,13 @@ Ràng buộc: `robots.txt` khai báo `Content-Signal: search=yes,ai-train=no,use
 ## 3. Quyết định và điều chỉnh kế hoạch
 
 1. **Bỏ rủi ro R1** cho game này. Hỗ trợ cả Không Viền và Cửa Sổ.
-2. **ROI phải tính theo vùng client của cửa sổ game**, không theo cả màn hình (dùng `GetClientRect` + `ClientToScreen` của cửa sổ `PetitPlanet.exe`). Đưa vào Bước 3.1.
-3. **Khoảng 250 ms ở trạng thái Watch là đủ** cho toast 1 giây. Giữ lại điểm ảnh ROI của khung đã chọn, rồi chạy OCR bất đồng bộ trên bản sao đó, để không phụ thuộc vào việc toast còn trên màn hình.
-4. **Chỉ tra tên tiến trình khi `HWND` tiền cảnh thay đổi**, vì bản thân `GetForegroundWindow` rẻ, còn tra tên tiến trình tốn khoảng 120 µs.
-5. **Đọc ROI không đồng bộ** trong bản sản phẩm: sao chép ở chu kỳ này, map ở chu kỳ sau, để bỏ khoảng chờ GPU 3 đến 6 ms.
-6. **Ngân sách RAM chạy nền 60 MB đang rủi ro**: riêng thu hình đã chiếm khoảng 44 MB working set, chưa tính ONNX Runtime và mô hình. Cần đo lại sau khi có OCR ở Bước 2.3 rồi mới chốt.
-7. **OCR là vấn đề phải giải quyết trước Bước 2.3.** Các hướng cần đánh giá:
+2. **Dùng ROI mới `(16, 385, 400, 150)` thay cho ROI của MaaPetit**, và đếm theo từng dòng toast (tối đa 2 dòng), không theo cả khối.
+3. **ROI phải tính theo vùng client của cửa sổ game**, không theo cả màn hình (dùng `GetClientRect` + `ClientToScreen` của cửa sổ `PetitPlanet.exe`). Đưa vào Bước 3.1.
+4. **Khoảng 250 ms ở trạng thái Watch là đủ** cho toast 1 giây. Giữ lại điểm ảnh ROI của khung đã chọn, rồi chạy OCR bất đồng bộ trên bản sao đó, để không phụ thuộc vào việc toast còn trên màn hình.
+5. **Chỉ tra tên tiến trình khi `HWND` tiền cảnh thay đổi**, vì bản thân `GetForegroundWindow` rẻ, còn tra tên tiến trình tốn khoảng 120 µs.
+6. **Đọc ROI không đồng bộ** trong bản sản phẩm: sao chép ở chu kỳ này, map ở chu kỳ sau, để bỏ khoảng chờ GPU 3 đến 6 ms.
+7. **Ngân sách RAM chạy nền 60 MB đang rủi ro**: riêng thu hình đã chiếm khoảng 44 MB working set, chưa tính ONNX Runtime và mô hình. Cần đo lại sau khi có OCR ở Bước 2.3 rồi mới chốt.
+8. **OCR là vấn đề phải giải quyết trước Bước 2.3.** Các hướng cần đánh giá:
    - Mô hình nhận dạng có hỗ trợ chữ Latin mở rộng và tiếng Việt (cần tìm và thử, chưa xác định mô hình cụ thể).
    - Giữ mô hình hiện tại, so khớp mờ với danh mục sau khi bỏ dấu ở cả hai phía. Danh mục là tập đóng nên khả thi, nhưng có rủi ro khi hai tên chỉ khác nhau ở dấu.
    - Kết hợp: mô hình tốt nhất tìm được, cộng thêm so khớp mờ với danh mục làm lớp an toàn.
