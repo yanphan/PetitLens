@@ -21,13 +21,13 @@ Các con số dưới đây là ngân sách thiết kế, chưa phải kết qu�
 | CPU khi game không ở tiền cảnh | Xấp xỉ 0% | Vòng lặp ngủ theo sự kiện, không polling |
 | CPU khi game ở tiền cảnh, trạng thái Watch | Dưới 1.5% | Chỉ lấy ROI nhỏ, chạy cổng lọc hình học |
 | CPU trong cửa sổ Burst (5 giây sau tín hiệu) | Dưới 6% | OCR chạy theo yêu cầu, một luồng |
-| RAM khi chỉ chạy nền (đã đóng cửa sổ giao diện) | Dưới 60 MB | Rust + ONNX Runtime + 2 mô hình OCR, không có WebView2 |
+| RAM khi chỉ chạy nền (đã đóng cửa sổ giao diện) | Dưới 60 MB | Rust + Tesseract `vie` fast, không có WebView2. Đang rủi ro: riêng thu hình đã khoảng 44 MB (Bước 0.1) |
 | RAM khi mở giao diện chính | Dưới 150 MB | Tính cả WebView2 |
 | GPU | Chỉ dùng cho thu hình và cắt ROI | OCR chạy trên CPU, không dùng DirectML |
 | Độ trễ từ lúc toast hiện đến lúc sự kiện vào cơ sở dữ liệu | Dưới 400 ms ở Watch, dưới 150 ms ở Burst | Phải đo thêm thời gian hiển thị thực tế của toast trong game |
-| Thời gian khởi động tới khi sẵn sàng ở khay hệ thống | Dưới 2 giây | Nạp mô hình OCR là bước tốn nhất |
+| Thời gian khởi động tới khi sẵn sàng ở khay hệ thống | Dưới 2 giây | Nạp mô hình OCR (khoảng 100–150 ms với Tesseract fast) là bước tốn nhất |
 | Thời gian mở cửa sổ giao diện từ khay | Dưới 600 ms | Cửa sổ được tạo khi mở, hủy khi đóng |
-| Kích thước bộ cài | Khoảng 25 đến 35 MB | Gồm 2 mô hình OCR, danh mục vật phẩm và giao diện |
+| Kích thước bộ cài | Khoảng 15 đến 25 MB | Gồm thư viện Tesseract, mô hình `vie` fast (0.5 MB), danh mục vật phẩm và giao diện |
 | Độ chính xác ghi nhận | Từ 99% trở lên tính theo sự kiện nhặt | Bộ kiểm thử có ít nhất 300 sự kiện đã gán nhãn, không tính theo số ảnh |
 | Nhắc việc | Tối đa 1 thông báo cho mỗi việc mỗi ngày, không báo sai khi việc đã xong | Kiểm thử bằng chuỗi sự kiện giả lập nhiều ngày |
 | Chất lượng mã nguồn | Không cảnh báo clippy, có unit test cho lõi domain | Kiểm tra trên CI từ commit đầu tiên |
@@ -98,7 +98,7 @@ Rủi ro đã biết: chế độ toàn màn hình độc quyền (exclusive ful
 | 1 | Kiểm tra tiền cảnh và thu ROI | `sys-capture` | Kiểm tra tiến trình, thu màn hình, sao chép ROI trên GPU, tone-mapping nếu HDR |
 | 2 | Chuẩn hóa hệ tọa độ | `tracker-domain` | Nhận diện vùng hiển thị thực (bỏ viền đen 21:9), quy đổi ROI về hệ 1280x720 |
 | 3 | Cổng lọc hình học và chữ ký XOR | `tracker-domain` | Bỏ qua OCR nếu không có khung toast, hoặc mặt nạ chữ sáng gần như không đổi so với khung trước |
-| 4 | OCR cục bộ | `sys-ocr` | `det.onnx` và `rec.onnx` qua `ort`, chỉ chạy trên ROI đã qua cổng lọc |
+| 4 | OCR cục bộ | `sys-ocr` | Tesseract `vie` fast, một dòng mỗi lần (`--psm 7`, một luồng). Không dùng mô hình dò chữ: dòng toast nằm ở các ô cố định. Chỉ chạy trên ô dòng đã qua cổng lọc |
 | 5 | Chạy các Detector | `tracker-domain` | Mỗi Detector (nhặt vật phẩm, hộp thoại, về sau là mua hàng) nhận kết quả OCR và đối chiếu danh mục, lọc dòng bạn bè co-op và động từ chung |
 | 6 | Hợp nhất và khử trùng lặp | `tracker-domain` | Tính `delta` trên hàng đợi toast, ghép hộp thoại trong 6 giây, xác nhận UID 2 lần để chọn đúng tài khoản |
 | 7 | Ghi sổ và cập nhật tác vụ | `tracker-storage` | Ghi sự kiện theo lô, cập nhật tiến độ nhiệm vụ hằng ngày |
@@ -112,7 +112,7 @@ Hiệu suất nhặt theo giờ chỉ tính trên thời gian hoạt động th�
 
 ## 5. Kiến trúc tổng thể
 
-Ứng dụng là một tiến trình duy nhất: lõi Rust (Tauri 2) nhúng `ort` và `rusqlite` (WAL), giao diện React 19, TypeScript, Tailwind CSS v4, Zustand.
+Ứng dụng là một tiến trình duy nhất: lõi Rust (Tauri 2) dùng Tesseract cho OCR và `rusqlite` (WAL), giao diện React 19, TypeScript, Tailwind CSS v4, Zustand.
 
 ```text
 petit-tracker/
@@ -127,7 +127,7 @@ petit-tracker/
     ├── Cargo.toml
     ├── crates/
     │   ├── sys-capture/                # WGC Monitor, cắt ROI trên GPU, HDR shader, kiểm tra tiền cảnh
-    │   ├── sys-ocr/                    # ort, det.onnx và rec.onnx
+    │   ├── sys-ocr/                    # Tesseract vie fast, cắt ô dòng toast
     │   ├── tracker-domain/             # Lõi thuần Rust: ROI, cổng lọc, Detector, khử trùng lặp, luật nhiệm vụ
     │   ├── tracker-storage/            # SQLite WAL, migration, truy vấn, xuất CSV/JSON
     │   └── tracker-app/                # Vòng lặp 3 trạng thái, nối các lớp, bộ lập lịch nhắc việc
@@ -165,7 +165,7 @@ Nhiệm vụ là luật khai báo bằng JSON, ví dụ "mua vật phẩm Y mỗ
 
 1. Khi đóng cửa sổ chính, hủy cửa sổ và WebView2. Lõi Rust vẫn chạy ở khay hệ thống. Đây là khoản tiết kiệm RAM lớn nhất.
 2. Mini Overlay chỉ tạo khi người dùng bật, và hủy khi tắt.
-3. Mô hình OCR nạp một lần, `ort` đặt số luồng nội bộ là 1, tắt bộ nhớ đệm không cần thiết. Cân nhắc giải phóng phiên OCR sau một khoảng thời gian dài không ở trạng thái Burst nếu đo thấy RAM đáng kể (đánh đổi là thời gian nạp lại).
+3. Mô hình OCR nạp một lần, chạy một luồng (`OMP_THREAD_LIMIT=1`; với ảnh nhỏ, nhiều luồng chậm hơn). Cân nhắc giải phóng phiên OCR sau một khoảng thời gian dài không ở trạng thái Burst nếu đo thấy RAM đáng kể (đánh đổi là thời gian nạp lại).
 4. Không dùng polling. Mọi thay đổi trạng thái giao diện đi qua sự kiện, gom theo lô (tối đa vài lần mỗi giây).
 5. Cơ sở dữ liệu: ghi theo lô trong một giao dịch, câu lệnh biên dịch sẵn, truy vấn tổng hợp dùng bảng `daily_rollup` thay vì quét toàn bộ `item_events`.
 6. Giao diện: danh sách dài dùng ảo hóa (virtualization), biểu đồ vẽ bằng SVG tự viết, không kéo thư viện biểu đồ nặng, hoạt ảnh chỉ dùng `transform` và `opacity`, tách mã theo màn hình (code splitting), tạm dừng cập nhật khi cửa sổ bị ẩn.
@@ -226,13 +226,13 @@ Tiêu chí "đẹp tối thiểu": bố cục lưới nhất quán, khoảng cá
 | --- | --- | --- | --- | --- |
 | 2.1 Bộ ảnh kiểm thử | Ảnh thật khi chơi | Thu thập ảnh gồm SDR, HDR, bắt bọ, hải sản, câu cá, nhặt các loại vật phẩm khác, nhặt liên tiếp 2 vật phẩm giống nhau, co-op, huyễn thải, mở khóa đồ giám, Alt-Tab. Gán nhãn từng sự kiện nhặt bằng JSON. Mục tiêu tối thiểu 300 sự kiện có nhãn | `tests/baseline/` kèm đáp án | Mỗi ảnh có đáp án kỳ vọng, đủ số sự kiện để đo độ chính xác theo sự kiện |
 | 2.2 Crate `sys-capture` | Kết quả Bước 0.1 | Liệt kê màn hình bằng `EnumDisplayMonitors`, WGC theo màn hình, tắt chuột và viền vàng, cắt ROI trên GPU, tone-mapping HDR, kiểm tra tiến trình tiền cảnh | Crate hoàn chỉnh | Thu được ROI sạch ở SDR và HDR, không dính chuột, không cháy sáng vùng chữ |
-| 2.3 Crate `sys-ocr` và `capture-cli` | `ort`, `det.onnx`, `rec.onnx`, `keys.txt` | Nạp mô hình một lần, hàm nhận ảnh ROI trả về chuỗi, tọa độ, độ tin cậy. Viết `capture-cli` chụp một khung, cắt ROI toast và vùng UID, in kết quả | Crate và công cụ CLI | OCR một vùng nhỏ dưới 40 ms trên CPU. `capture-cli` đọc đúng chữ Trung và UID 9 số khi đang mở game |
+| 2.3 Crate `sys-ocr` và `capture-cli` | Tesseract 5 và `vie.traineddata` bản fast, kết quả so sánh OCR ở `docs/phase-0-findings.md` | Chọn cách tích hợp: liên kết `libtesseract` hoặc chạy CLI đi kèm (so thời gian, RAM, độ phức tạp build và CI). Nạp mô hình một lần, hàm nhận ô dòng trả về chuỗi và độ tin cậy, so khớp danh mục làm lớp an toàn. Viết `capture-cli` chụp một khung, cắt ô dòng toast và vùng UID, in kết quả | Crate và công cụ CLI | OCR một dòng dưới 40 ms trên CPU. Đúng 63/63 dòng của bộ ảnh Giai đoạn 0. `capture-cli` đọc đúng tên tiếng Việt và UID 9 số khi đang mở game |
 
 ### Giai đoạn 3: Lõi nhận diện ngoại tuyến
 
 | Bước | Đầu vào | Việc cần làm | Đầu ra | Điều kiện đạt |
 | --- | --- | --- | --- | --- |
-| 3.1 Chuẩn hóa ROI và cổng lọc | Bộ ảnh baseline | Chuẩn hóa tọa độ 16:9, 16:10, 21:9. Cổng lọc hình học, mặt nạ chữ sáng và XOR, lọc ứng viên HSV 2 tầng cho biểu tượng bắt bọ | Mô-đun trong `tracker-domain` | Cổng lọc loại 100% ảnh Alt-Tab và ảnh rảnh, dưới 0.2 ms mỗi ảnh |
+| 3.1 Chuẩn hóa ROI và cổng lọc | Bộ ảnh baseline | Quy đổi tọa độ theo một hệ số `client.w / 1280` cho cả hai trục (game phóng giao diện theo chiều rộng). Kiểm thử chính trên 1920x1080; độ phân giải khác chỉ kiểm tra nhanh vài ảnh. Cổng lọc hình học, mặt nạ chữ sáng và XOR, lọc ứng viên HSV 2 tầng cho biểu tượng bắt bọ | Mô-đun trong `tracker-domain` | Cổng lọc loại 100% ảnh Alt-Tab và ảnh rảnh, dưới 0.2 ms mỗi ảnh |
 | 3.2 Khung Detector và máy trạng thái | Danh mục vật phẩm, kết quả OCR mẫu | Định nghĩa trait `Detector`. Cài `PickupDetector` (delta toast, lọc bạn bè co-op theo khoảng cách dòng với sai số 10 px, loại động từ chung) và `DialogueDetector` (ghép trong 6 giây) | Lõi domain và unit test | `cargo test -p tracker-domain` đạt độ chính xác từ 99% trên bộ sự kiện có nhãn, không đếm trùng khi toast đứng yên |
 | 3.3 Danh mục vật phẩm và UID | Kết quả Bước 0.2 | Nạp danh mục `items`, ghép tên OCR với danh mục (chuẩn hóa văn bản, khoảng cách sửa lỗi nhỏ). Cài xác nhận UID 2 lần để chọn tài khoản | Bộ ghép danh mục, logic UID | Vật phẩm ngoài danh mục được ghi dưới nhãn "chưa biết" kèm ảnh cắt để người dùng bổ sung, không bị bỏ sót âm thầm |
 
@@ -269,5 +269,5 @@ Tiêu chí "đẹp tối thiểu": bố cục lưới nhất quán, khoảng cá
 | R4 | Số dư kho lệch do vật phẩm bị tiêu hao mà app không thấy | Người dùng hiểu nhầm số liệu | Nhãn "ước tính", nút hiệu chỉnh, quét túi đồ ở bản sau |
 | R5 | WebView2 chiếm RAM đáng kể khi mở giao diện | Vượt ngân sách RAM | Hủy cửa sổ khi đóng, giữ lõi chạy nền, đo ở Bước 0.1 |
 | R6 | Cập nhật game làm đổi giao diện toast hoặc hộp thoại | Nhận diện sai | ROI và ngưỡng đặt trong tệp cấu hình, bộ ảnh baseline để hồi quy nhanh |
-| R7 | Giấy phép tái sử dụng tài nguyên của MaaPetit | Hạn chế khi phát hành | Xác nhận ở Bước 0.2 trước khi đóng gói |
+| R7 | Giấy phép tái sử dụng tài nguyên của MaaPetit | Hạn chế khi phát hành | Đã giảm: OCR dùng Tesseract (Apache 2.0), không dùng mô hình MaaPetit. Chỉ còn tham khảo ý tưởng kiến trúc và vị trí ROI, ROI đã đo lại trên bản tiếng Việt |
 | R8 | Chính sách của game đối với công cụ đọc màn hình bên thứ ba | Ảnh hưởng tài khoản người dùng | Đọc điều khoản của game, ghi rõ trong tài liệu là ứng dụng chỉ đọc hình ảnh và không can thiệp |

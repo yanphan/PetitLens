@@ -103,7 +103,7 @@ Ghi chú:
 | Phạm vi ngôn ngữ | Bản đầu chỉ hỗ trợ client tiếng Việt |
 | Tín hiệu khi mua hàng | Người chơi thấy có vẻ có thông báo, đang chờ kiểm tra lại trong game |
 | Nguồn danh mục vật phẩm có tên tiếng Việt | Có ứng viên, xem mục bên dưới |
-| Giấy phép tái sử dụng tài nguyên MaaPetit | Chưa xác nhận |
+| Giấy phép tái sử dụng tài nguyên MaaPetit | Không còn chặn: OCR dùng Tesseract, không dùng mô hình MaaPetit |
 
 ### Nguồn danh mục: gamesdb.gg
 
@@ -124,7 +124,7 @@ Ràng buộc: `robots.txt` khai báo `Content-Signal: search=yes,ai-train=no,use
 5. **Chỉ tra tên tiến trình khi `HWND` tiền cảnh thay đổi**, vì bản thân `GetForegroundWindow` rẻ, còn tra tên tiến trình tốn khoảng 120 µs.
 6. **Đọc ROI không đồng bộ** trong bản sản phẩm: sao chép ở chu kỳ này, map ở chu kỳ sau, để bỏ khoảng chờ GPU 3 đến 6 ms.
 7. **Ngân sách RAM chạy nền 60 MB đang rủi ro**: riêng thu hình đã chiếm khoảng 44 MB working set. ONNX Runtime cộng mô hình MaaPetit thêm khoảng 54 MB. Tesseract `vie` fast nhẹ hơn (tiến trình riêng, đỉnh khoảng 25 MB). Cần đo lại trên app thật ở Bước 2.3 rồi mới chốt.
-8. **OCR: chọn Tesseract `vie` fast làm hướng chính (đề xuất), giữ so khớp danh mục làm lớp an toàn.** Hướng này đúng 63/63, đọc giữ dấu, mô hình 0.5 MB, RAM thấp hơn ONNX Runtime và không phụ thuộc vào giấy phép MaaPetit. Hướng C là phương án dự phòng. Hai việc còn mở, đưa vào Bước 2.3:
+8. **OCR: đã chọn Tesseract `vie` fast làm hướng chính (quyết định 2026-12-30), giữ so khớp danh mục làm lớp an toàn.** Hướng này đúng 63/63, đọc giữ dấu, mô hình 0.5 MB, RAM thấp hơn ONNX Runtime và không phụ thuộc vào giấy phép MaaPetit. Hướng C là phương án dự phòng. Hai việc còn mở, đưa vào Bước 2.3:
    - Cách tích hợp vào Rust. Có hai lựa chọn: liên kết `libtesseract` (build C++ trên Windows và CI phức tạp hơn), hoặc chạy CLI đi kèm cho mỗi toast (đơn giản, nhưng mỗi lần 90–170 ms CPU vì phải nạp lại mô hình).
-   - Bộ ảnh mới có một máy và một độ phân giải. Cần thêm ảnh ở độ phân giải khác (ví dụ 1366x768, 2560x1440) trước khi chốt.
+   - Bộ ảnh chỉ có 1920x1080. Đây là độ phân giải mục tiêu chính; độ phân giải khác chỉ kiểm tra nhanh vài ảnh khi có điều kiện, không thu bộ ảnh riêng.
 9. **Quy đổi ROI dùng một hệ số theo chiều rộng** (`game.w / 1280`) cho cả hai trục. Bản cũ của `capture-probe` giãn riêng từng trục, nên lệch ở chế độ Cửa Sổ.
