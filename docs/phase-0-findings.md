@@ -57,9 +57,20 @@ Trên máy có hai bản MaaPetit. Bản tại `D:\Code\Projects\Personal\MaaPet
 
 | Mục | Trạng thái |
 | --- | --- |
-| Tín hiệu khi mua hàng | Chưa khảo sát |
-| Nguồn danh mục vật phẩm có tên tiếng Việt | Chưa có. Danh mục 317 loài của MaaPetit dùng tên tiếng Trung |
+| Phạm vi ngôn ngữ | Bản đầu chỉ hỗ trợ client tiếng Việt |
+| Tín hiệu khi mua hàng | Người chơi thấy có vẻ có thông báo, đang chờ kiểm tra lại trong game |
+| Nguồn danh mục vật phẩm có tên tiếng Việt | Có ứng viên, xem mục bên dưới |
 | Giấy phép tái sử dụng tài nguyên MaaPetit | Chưa xác nhận |
+
+### Nguồn danh mục: gamesdb.gg
+
+`https://gamesdb.gg/petit-planet/vi` có tên tiếng Việt của dữ liệu game. Số mục theo trang chủ: Cá 140, Côn Trùng 98, Bờ biển 87 (tổng 325, nhiều hơn 317 loài của MaaPetit, nhiều khả năng do game đã cập nhật), Vật phẩm 1,634, Cây Trồng 170, Món ăn 172. Trang có cả 4 cửa hàng, với phân biệt hàng "Chọn hằng ngày" (xoay vòng theo ngày) và "Luôn có".
+
+Ràng buộc: `robots.txt` khai báo `Content-Signal: search=yes,ai-train=no,use=reference`, chặn nhiều bot tự động, và không có trang điều khoản. Kết luận tạm thời:
+
+- Không cào hàng loạt và không đóng gói dữ liệu của trang vào app khi chưa có sự đồng ý của chủ trang.
+- Có thể dùng trang để tra cứu thủ công khi kiểm thử.
+- Nếu muốn dùng làm danh mục, cần liên hệ chủ trang để xin phép. Phương án dự phòng là app tự xây danh mục từ toast chụp được (cơ chế vật phẩm "chưa biết" ở Bước 3.3).
 
 ## 3. Quyết định và điều chỉnh kế hoạch
 
