@@ -33,6 +33,9 @@ const STABLE_XOR: f32 = 0.12;
 const NEW_XOR: f32 = 0.30;
 /// Consecutive empty frames after which the next toast counts as new even if identical.
 const GONE_FRAMES: u32 = 2;
+/// Only the left part of the ROI is scanned: toast lines start at the left edge, while
+/// interaction prompts (cream circles) can appear on the right.
+const TEXT_COLUMNS_SHARE: f32 = 0.75;
 
 pub struct RecordOptions {
     pub monitor: Option<usize>,
@@ -175,7 +178,8 @@ fn game_area(monitor: &Monitor, fg: &crate::foreground::Foreground) -> Option<Ga
             w: right - left,
             h: bottom - top,
         },
-        windowed: !fg.covers_monitor,
+        // A maximized window also "covers" the monitor, so compare the client area instead.
+        windowed: !(left == 0 && top == 0 && right == monitor.width() as u32 && bottom == monitor.height() as u32),
     })
 }
 
@@ -188,11 +192,13 @@ struct Mask {
 
 impl Mask {
     fn from_rgb(rgb: &[u8], width: u32, height: u32) -> Self {
+        let scan_columns = (width as f32 * TEXT_COLUMNS_SHARE) as usize;
         let bits: Vec<bool> = rgb
             .as_chunks::<3>()
             .0
             .iter()
-            .map(|p| p[0].min(p[1]).min(p[2]) >= TEXT_MIN_CHANNEL)
+            .enumerate()
+            .map(|(i, p)| i % width as usize <= scan_columns && p[0].min(p[1]).min(p[2]) >= TEXT_MIN_CHANNEL)
             .collect();
         let ones = bits.iter().filter(|&&b| b).count() as u32;
         Self {
