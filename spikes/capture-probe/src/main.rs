@@ -41,6 +41,7 @@ RECORD OPTIONS:
   --game EXE            Game executable to follow (default: PetitPlanet.exe)
   --seconds N           Maximum run time (default: 600)
   --interval-ms N       Process at most one frame per N ms (default: 150)
+  --roi-ref X,Y,W,H     ROI in the 1280x720 reference frame (default: 64,326,450,128)
   --monitor N, --adapter N, --out DIR   As for capture (default out: out/record)
 ";
 
@@ -134,7 +135,23 @@ fn parse_record_options(args: &[String]) -> Result<record::RecordOptions, String
         game_exe: string_value(args, "--game").unwrap_or_else(|| "PetitPlanet.exe".to_owned()),
         out_dir: PathBuf::from(string_value(args, "--out").unwrap_or_else(|| "out/record".to_owned())),
         session,
+        roi_ref: match string_value(args, "--roi-ref") {
+            None => crate::gpu::TOAST_ROI_REF,
+            Some(text) => parse_roi(&text)?,
+        },
     })
+}
+
+fn parse_roi(text: &str) -> Result<(u32, u32, u32, u32), String> {
+    let parts: Vec<u32> = text
+        .split(',')
+        .map(|p| p.trim().parse::<u32>())
+        .collect::<Result<_, _>>()
+        .map_err(|_| format!("--roi-ref must be X,Y,W,H: {text}"))?;
+    match parts[..] {
+        [x, y, w, h] if w > 0 && h > 0 && x + w <= 1280 && y + h <= 720 => Ok((x, y, w, h)),
+        _ => Err(format!("--roi-ref must be X,Y,W,H inside 1280x720: {text}")),
+    }
 }
 
 fn string_value(args: &[String], name: &str) -> Option<String> {

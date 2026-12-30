@@ -213,7 +213,7 @@ impl Shared {
         let texture = FrameTexture::from_frame(frame)?;
         let (width, height) = (texture.width, texture.height);
         let whole = Region { x: 0, y: 0, w: width, h: height };
-        let roi = gpu::toast_roi(whole, width, height);
+        let roi = gpu::toast_roi(gpu::TOAST_ROI_REF, whole, width, height);
         let (roi_rgb, roi_stats) = self.readback.read(&texture, roi, "roi")?;
         let (_, center_stats) = self.readback.read(&texture, center_region(width, height), "center")?;
         let readback_ms = started.elapsed().as_secs_f64() * 1e3;

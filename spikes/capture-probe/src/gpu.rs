@@ -56,10 +56,10 @@ impl Region {
     }
 }
 
-/// Scales the reference toast ROI into `game`, a rectangle inside the frame
-/// (the whole frame for borderless, the client area for windowed mode).
-pub fn toast_roi(game: Region, frame_width: u32, frame_height: u32) -> Region {
-    let (x, y, w, h) = TOAST_ROI_REF;
+/// Scales a ROI given in the 1280x720 reference frame into `game`, a rectangle
+/// inside the frame (the whole frame for borderless, the client area for windowed mode).
+pub fn toast_roi(reference: (u32, u32, u32, u32), game: Region, frame_width: u32, frame_height: u32) -> Region {
+    let (x, y, w, h) = reference;
     let sx = |v: u32| v * game.w / 1280;
     let sy = |v: u32| v * game.h / 720;
     Region {
