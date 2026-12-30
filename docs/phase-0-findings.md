@@ -58,11 +58,43 @@ Kiểm tra tiền cảnh (`GetForegroundWindow` + tra tên tiến trình): p50 k
 
 ## 2. Bước 0.2: tín hiệu và dữ liệu
 
-### OCR tiếng Việt: vấn đề chặn
+### OCR tiếng Việt: từ điển MaaPetit thiếu chữ
 
 Mô hình OCR của MaaPetit dùng từ điển `keys.txt` có 18,709 ký tự, chủ yếu là chữ Trung. Từ điển chỉ chứa **58 trên 146** chữ cái tiếng Việt có dấu, và không chứa dấu tổ hợp (combining marks). Riêng hai toast chụp được đã có bốn ký tự nằm ngoài từ điển: `ả ế ớ ờ`. Mô hình nhận dạng chỉ có thể trả về ký tự có trong từ điển, nên **không đọc đúng được tên vật phẩm tiếng Việt**.
 
 Trên máy có hai bản MaaPetit. Bản tại `D:\Code\Projects\Personal\MaaPetit` có `rec.onnx` 20.2 MB và `det.onnx` 9.4 MB, lớn hơn số liệu ghi trong kế hoạch (10.1 MB và 4.8 MB, lấy từ bản phân tích cũ). Cả hai bản dùng cùng một `keys.txt`.
+
+### So sánh OCR trên bộ ảnh toast thật
+
+Bộ ảnh: 60 ảnh ROI, gồm 63 dòng toast có nhãn (28 tên, 8 toast 2 dòng, 10 dòng ở chế độ Cửa Sổ) và 7 ô dòng trống (ảnh lưu nhầm, ô dòng 2 của toast đơn). Tất cả chụp trên một máy, 1920x1080. Các con số dưới đây chỉ có giá trị với bộ ảnh này.
+
+Quy trình chung cho mọi hướng:
+- Không dùng `det.onnx`. Cắt thẳng hai ô dòng cố định (tâm y 414 và 465 trên hệ 1280x720).
+- Một ô được coi là có chữ nếu đủ điểm ảnh trắng ít bão hòa.
+- Cắt bỏ phần nền thừa ở bên phải, từ chỗ có khoảng trống rộng.
+- So khớp kết quả với danh mục 4,097 tên. Chỉ nhận khi khoảng cách chuẩn hóa không quá 0.34.
+
+Phát hiện dòng đúng **63/63**, không có dòng giả trên 7 ô trống.
+
+| Hướng | Đúng sau khi khớp danh mục | Chữ đọc ra đúng từng ký tự | Biên an toàn nhỏ nhất | Thời gian mỗi dòng | RAM thêm vào | Mô hình |
+| --- | --- | --- | --- | --- | --- | --- |
+| C: `rec.onnx` MaaPetit, khớp sau khi bỏ dấu | 63/63 | 2/63 | 0.029 | ~25 ms | ~54 MB (ONNX Runtime và mô hình) | 20.2 MB |
+| C: `rec.onnx` MaaPetit, khớp theo bảng chữ của mô hình | 63/63 | 2/63 (57/63 khớp tuyệt đối với dạng đã chiếu) | 0.059 | ~25 ms | ~54 MB | 20.2 MB |
+| B: Tesseract 5.4 `vie` **fast** | 63/63 | **58/63** (CER 0.6%) | 0.104 | ~6–20 ms khi đã nạp sẵn mô hình, 90–170 ms nếu gọi CLI mỗi lần | Tiến trình riêng, đỉnh ~25 MB | **0.5 MB** |
+| B: Tesseract `vie` best | 63/63 | 58/63 | 0.093 | ~46–51 ms khi đã nạp sẵn mô hình | Đỉnh ~45 MB | 12.4 MB |
+| B: Tesseract `vie` legacy (`tessdata`) | 61/63 | 57/63 | 0.050 | ~390 ms qua CLI | | 7.8 MB |
+
+Ghi chú:
+- **Hướng C hoạt động nhờ tính chất của danh mục.** Mô hình đọc chữ đúng, chỉ bỏ qua những chữ không có trong từ điển. Ví dụ "Thảo Đường" đọc ra "Tho Đưng", "Bọ Mộc" ra "B Mc". Khi chiếu tên trong danh mục lên bảng chữ của mô hình, 4,097 tên chỉ còn 1 cặp trùng: "Cá Hề" và "Cá Hổ". Hướng này không đọc được tên **chưa có** trong danh mục, và vẫn phụ thuộc vào việc xin phép dùng mô hình MaaPetit.
+- **Hướng B đọc đúng tiếng Việt có dấu**, nên tên lạ vẫn ghi lại được, hữu ích nếu tự xây danh mục. Tesseract dùng giấy phép Apache 2.0, gói `vie` tải từ `tesseract-ocr/tessdata_fast`.
+- Để Tesseract chạy với `OMP_THREAD_LIMIT=1`. Với ảnh nhỏ, chạy nhiều luồng chậm hơn một luồng.
+- Hướng A (Windows.Media.Ocr) chưa thử: cần cài gói `vi-VN` bằng quyền Admin, và API có thể cần package identity.
+- Tiền xử lý tách chữ trắng (mask) không cải thiện rõ rệt so với ảnh thô.
+- Mã đánh giá và kết quả chi tiết nằm ngoài repo, ở `collection_data\tools\ocr_eval\`.
+
+### Giao diện game phóng theo chiều rộng
+
+Ở chế độ Cửa Sổ (vùng client 1919x1042, tỷ lệ khác 16:9), dòng toast nằm ở `y = 38 + 414 × 1919/1280`. Nghĩa là game phóng giao diện **đều hai chiều theo chiều rộng** vùng client và neo ở mép trên. Game không giãn riêng từng trục. Quy đổi ROI phải dùng một hệ số `game.w / 1280` cho cả x và y.
 
 ### Các mục chưa có kết luận
 
@@ -91,10 +123,8 @@ Ràng buộc: `robots.txt` khai báo `Content-Signal: search=yes,ai-train=no,use
 4. **Khoảng 250 ms ở trạng thái Watch là đủ** cho toast 1 giây. Giữ lại điểm ảnh ROI của khung đã chọn, rồi chạy OCR bất đồng bộ trên bản sao đó, để không phụ thuộc vào việc toast còn trên màn hình.
 5. **Chỉ tra tên tiến trình khi `HWND` tiền cảnh thay đổi**, vì bản thân `GetForegroundWindow` rẻ, còn tra tên tiến trình tốn khoảng 120 µs.
 6. **Đọc ROI không đồng bộ** trong bản sản phẩm: sao chép ở chu kỳ này, map ở chu kỳ sau, để bỏ khoảng chờ GPU 3 đến 6 ms.
-7. **Ngân sách RAM chạy nền 60 MB đang rủi ro**: riêng thu hình đã chiếm khoảng 44 MB working set, chưa tính ONNX Runtime và mô hình. Cần đo lại sau khi có OCR ở Bước 2.3 rồi mới chốt.
-8. **OCR là vấn đề phải giải quyết trước Bước 2.3.** Các hướng cần đánh giá:
-   - Mô hình nhận dạng có hỗ trợ chữ Latin mở rộng và tiếng Việt (cần tìm và thử, chưa xác định mô hình cụ thể).
-   - Giữ mô hình hiện tại, so khớp mờ với danh mục sau khi bỏ dấu ở cả hai phía. Danh mục là tập đóng nên khả thi, nhưng có rủi ro khi hai tên chỉ khác nhau ở dấu.
-   - Kết hợp: mô hình tốt nhất tìm được, cộng thêm so khớp mờ với danh mục làm lớp an toàn.
-
-   Tiêu chí chọn: độ chính xác trên ảnh toast thật, thời gian dưới 40 ms cho một ROI trên CPU, dung lượng mô hình và RAM.
+7. **Ngân sách RAM chạy nền 60 MB đang rủi ro**: riêng thu hình đã chiếm khoảng 44 MB working set. ONNX Runtime cộng mô hình MaaPetit thêm khoảng 54 MB. Tesseract `vie` fast nhẹ hơn (tiến trình riêng, đỉnh khoảng 25 MB). Cần đo lại trên app thật ở Bước 2.3 rồi mới chốt.
+8. **OCR: chọn Tesseract `vie` fast làm hướng chính (đề xuất), giữ so khớp danh mục làm lớp an toàn.** Hướng này đúng 63/63, đọc giữ dấu, mô hình 0.5 MB, RAM thấp hơn ONNX Runtime và không phụ thuộc vào giấy phép MaaPetit. Hướng C là phương án dự phòng. Hai việc còn mở, đưa vào Bước 2.3:
+   - Cách tích hợp vào Rust. Có hai lựa chọn: liên kết `libtesseract` (build C++ trên Windows và CI phức tạp hơn), hoặc chạy CLI đi kèm cho mỗi toast (đơn giản, nhưng mỗi lần 90–170 ms CPU vì phải nạp lại mô hình).
+   - Bộ ảnh mới có một máy và một độ phân giải. Cần thêm ảnh ở độ phân giải khác (ví dụ 1366x768, 2560x1440) trước khi chốt.
+9. **Quy đổi ROI dùng một hệ số theo chiều rộng** (`game.w / 1280`) cho cả hai trục. Bản cũ của `capture-probe` giãn riêng từng trục, nên lệch ở chế độ Cửa Sổ.
