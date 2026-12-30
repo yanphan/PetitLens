@@ -1,0 +1,77 @@
+# Kết quả Giai đoạn 0: khảo sát tính khả thi
+
+Ngày: 2026-12-30. Công cụ: `spikes/capture-probe`. Máy thử: laptop Windows 11 (build 26300), màn hình 1920x1080 SDR (tối đa 270 nits, xuất hình qua Intel UHD Graphics), GPU rời NVIDIA RTX 4050 Laptop. Game: `PetitPlanet.exe`, giao diện tiếng Việt.
+
+## 1. Bước 0.1: thu hình
+
+### Chế độ hiển thị của game
+
+Game chỉ có hai chế độ: **Toàn Màn Hình Không Viền** và **Cửa Sổ**. Không có toàn màn hình độc quyền, nên rủi ro R1 (WGC trả về khung đen ở exclusive fullscreen) không áp dụng cho game này.
+
+### Số đo
+
+Mọi lần chạy dùng `CreateForMonitor`, khoảng xử lý 250 ms, bật `MinUpdateInterval`, chỉ đọc ROI toast và một mẫu 128x128 ở giữa màn hình về CPU.
+
+| Chỉ số | Không Viền (40 s) | Cửa Sổ (40 s) | Ghi chú |
+| --- | --- | --- | --- |
+| Khung nhận được | 159 (3.95 khung/s) | 159 (3.96 khung/s) | `MinUpdateInterval` giới hạn đúng tần số từ nguồn |
+| Khung đen | 0 / 128 | 0 / 123 | |
+| Đọc ROI về CPU, p50 / p95 | 2.7 / 5.5 ms | 6.3 / 13.1 ms | Gồm sao chép trên GPU, chờ đồng bộ và chuyển đổi điểm ảnh |
+| Độ trễ từ lúc dựng khung đến lúc đọc xong, p50 / p95 | 2.8 / 6.8 ms | 10.2 / 18.1 ms | |
+| CPU của tiến trình | 0.046% | 0.046% | Tính trên toàn bộ 12 lõi logic, sau thời gian khởi động |
+| RAM (working set trung bình / private đỉnh) | 43.9 / 48.4 MB | 44.1 / 48.5 MB | Chưa có OCR |
+
+Cài đặt phiên thu (chạy app không đóng gói, Windows 11):
+
+| Cài đặt | Kết quả |
+| --- | --- |
+| `SetIsCursorCaptureEnabled(false)` | Hoạt động, ảnh không có con trỏ |
+| `RequestAccessAsync(Borderless)` | `allowed`, không hiện hộp thoại hỏi người dùng |
+| `SetIsBorderRequired(false)` | Hoạt động |
+| `SetMinUpdateInterval` | Hoạt động |
+
+Kiểm tra tiền cảnh (`GetForegroundWindow` + tra tên tiến trình): p50 khoảng 120 µs, p95 khoảng 240 µs mỗi lần. Đắt hơn dự kiến nếu gọi mỗi chu kỳ.
+
+### Ảnh chụp
+
+- Chữ tiếng Việt trên giao diện game rõ nét, không có con trỏ, không có viền vàng.
+- ROI toast của MaaPetit (`(64, 326, 450, 128)` trên hệ 1280x720) quy ra `(96, 489, 675, 192)` trên 1920x1080, và chứa đúng dòng thông báo vật phẩm ở chế độ Không Viền.
+- Ở chế độ Cửa Sổ, khung game lệch so với màn hình (thanh tiêu đề khoảng 37 px, viền trái khoảng 8 px), nên ROI tính theo cả màn hình cắt mất phần đầu chữ.
+- UID hiện ở góc dưới bên phải màn hình. Ảnh chụp toàn màn hình chứa UID nên không được đưa vào git.
+- Góc trên bên trái có chỉ số ping (khoảng 133 ms trong lúc thử).
+
+### Toast vật phẩm
+
+- Mỗi toast hiện khoảng **1 giây**, theo quan sát của người chơi. Nội dung là tên vật phẩm, chữ trắng trên dải nền tối mờ, dạng "Thảo Đường Hoàng Đế Tím".
+- Ở khoảng 250 ms, mỗi toast được lấy mẫu 3 đến 4 lần.
+
+## 2. Bước 0.2: tín hiệu và dữ liệu
+
+### OCR tiếng Việt: vấn đề chặn
+
+Mô hình OCR của MaaPetit dùng từ điển `keys.txt` có 18,709 ký tự, chủ yếu là chữ Trung. Từ điển chỉ chứa **58 trên 146** chữ cái tiếng Việt có dấu, và không chứa dấu tổ hợp (combining marks). Riêng hai toast chụp được đã có bốn ký tự nằm ngoài từ điển: `ả ế ớ ờ`. Mô hình nhận dạng chỉ có thể trả về ký tự có trong từ điển, nên **không đọc đúng được tên vật phẩm tiếng Việt**.
+
+Trên máy có hai bản MaaPetit. Bản tại `D:\Code\Projects\Personal\MaaPetit` có `rec.onnx` 20.2 MB và `det.onnx` 9.4 MB, lớn hơn số liệu ghi trong kế hoạch (10.1 MB và 4.8 MB, lấy từ bản phân tích cũ). Cả hai bản dùng cùng một `keys.txt`.
+
+### Các mục chưa có kết luận
+
+| Mục | Trạng thái |
+| --- | --- |
+| Tín hiệu khi mua hàng | Chưa khảo sát |
+| Nguồn danh mục vật phẩm có tên tiếng Việt | Chưa có. Danh mục 317 loài của MaaPetit dùng tên tiếng Trung |
+| Giấy phép tái sử dụng tài nguyên MaaPetit | Chưa xác nhận |
+
+## 3. Quyết định và điều chỉnh kế hoạch
+
+1. **Bỏ rủi ro R1** cho game này. Hỗ trợ cả Không Viền và Cửa Sổ.
+2. **ROI phải tính theo vùng client của cửa sổ game**, không theo cả màn hình (dùng `GetClientRect` + `ClientToScreen` của cửa sổ `PetitPlanet.exe`). Đưa vào Bước 3.1.
+3. **Khoảng 250 ms ở trạng thái Watch là đủ** cho toast 1 giây. Giữ lại điểm ảnh ROI của khung đã chọn, rồi chạy OCR bất đồng bộ trên bản sao đó, để không phụ thuộc vào việc toast còn trên màn hình.
+4. **Chỉ tra tên tiến trình khi `HWND` tiền cảnh thay đổi**, vì bản thân `GetForegroundWindow` rẻ, còn tra tên tiến trình tốn khoảng 120 µs.
+5. **Đọc ROI không đồng bộ** trong bản sản phẩm: sao chép ở chu kỳ này, map ở chu kỳ sau, để bỏ khoảng chờ GPU 3 đến 6 ms.
+6. **Ngân sách RAM chạy nền 60 MB đang rủi ro**: riêng thu hình đã chiếm khoảng 44 MB working set, chưa tính ONNX Runtime và mô hình. Cần đo lại sau khi có OCR ở Bước 2.3 rồi mới chốt.
+7. **OCR là vấn đề phải giải quyết trước Bước 2.3.** Các hướng cần đánh giá:
+   - Mô hình nhận dạng có hỗ trợ chữ Latin mở rộng và tiếng Việt (cần tìm và thử, chưa xác định mô hình cụ thể).
+   - Giữ mô hình hiện tại, so khớp mờ với danh mục sau khi bỏ dấu ở cả hai phía. Danh mục là tập đóng nên khả thi, nhưng có rủi ro khi hai tên chỉ khác nhau ở dấu.
+   - Kết hợp: mô hình tốt nhất tìm được, cộng thêm so khớp mờ với danh mục làm lớp an toàn.
+
+   Tiêu chí chọn: độ chính xác trên ảnh toast thật, thời gian dưới 40 ms cho một ROI trên CPU, dung lượng mô hình và RAM.
