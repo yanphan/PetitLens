@@ -29,7 +29,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Ranh giới crate
+      - name: Crate boundaries
         run: node scripts/check-boundaries.mjs
 
       - name: rustfmt
@@ -41,5 +41,5 @@ jobs:
       - name: test
         run: cargo test --manifest-path src-tauri/Cargo.toml --workspace
 
-      - name: build giao diện
+      - name: Frontend build
         run: pnpm build

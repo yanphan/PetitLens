@@ -1,10 +1,10 @@
-//! Lõi nghiệp vụ thuần Rust, không phụ thuộc crate hệ thống.
+//! Pure Rust domain core. Must not depend on system crates.
 
-/// Hệ quy chiếu chuẩn mà mọi ROI được quy đổi về.
+/// Reference frame that every ROI is normalized to.
 pub const REFERENCE_WIDTH: u32 = 1280;
 pub const REFERENCE_HEIGHT: u32 = 720;
 
-/// Giờ bắt đầu một ngày chơi (06:00).
+/// Hour at which a game day starts (06:00).
 pub const DAY_START_HOUR: u32 = 6;
 
 #[cfg(test)]

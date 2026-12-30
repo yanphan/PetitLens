@@ -3,7 +3,7 @@ name = "sys-capture"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "Lớp hệ thống: thu hình WGC theo màn hình, cắt ROI trên GPU, tone-mapping HDR, kiểm tra tiền cảnh."
+description = "System layer: per-monitor WGC capture, GPU ROI cropping, HDR tone mapping, foreground check."
 
 [lints]
 workspace = true

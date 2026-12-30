@@ -3,7 +3,7 @@ name = "tracker-storage"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "Lưu trữ: SQLite WAL, migration, truy vấn, xuất CSV/JSON."
+description = "Storage: SQLite WAL, migrations, queries, CSV/JSON export."
 
 [lints]
 workspace = true

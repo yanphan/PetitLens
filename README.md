@@ -1,28 +1,33 @@
 # Petit Tracker
 
-Ứng dụng desktop Windows thống kê vật phẩm nhặt được trong game bằng cách đọc màn hình thụ động. Không gửi phím hay chuột. Kế hoạch chi tiết: [docs/petit_tracker_architecture_plan_ver3.md](docs/petit_tracker_architecture_plan_ver3.md).
+Windows desktop app that records in-game item pickups by passively reading the screen. It never sends keyboard or mouse input. The design plan (Vietnamese) is in [docs/petit_tracker_architecture_plan_ver3.md](docs/petit_tracker_architecture_plan_ver3.md).
 
-## Yêu cầu
+## Requirements
 
-- Windows 10 2004 trở lên (khuyến nghị Windows 11)
-- Rust (toolchain MSVC), Visual Studio Build Tools với workload C++, Node.js, pnpm
+- Windows 10 2004 or later (Windows 11 recommended)
+- Rust (MSVC toolchain), Visual Studio Build Tools with the C++ workload, Node.js, pnpm
 
-## Lệnh thường dùng
+## Common commands
 
 ```powershell
 pnpm install
-pnpm tauri dev                                   # chạy ứng dụng
-node scripts/check-boundaries.mjs                # kiểm tra ranh giới phụ thuộc giữa các crate
+pnpm tauri dev                                   # run the app
+node scripts/check-boundaries.mjs                # check dependency boundaries between crates
 cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --workspace
-pwsh scripts/measure.ps1 -Name petit-tracker -Seconds 30   # đo CPU và RAM
+pwsh scripts/measure.ps1 -Name petit-tracker -Seconds 30   # measure CPU and RAM
 ```
 
-## Cấu trúc
+## Layout
 
-- `src/`: giao diện React 19 + TypeScript + Tailwind v4 + Zustand
-- `src-tauri/crates/sys-capture`, `sys-ocr`: lớp hệ thống
-- `src-tauri/crates/tracker-domain`: lõi nghiệp vụ thuần Rust
+- `src/`: UI (React 19 + TypeScript + Tailwind v4 + Zustand)
+- `src-tauri/crates/sys-capture`, `sys-ocr`: system layer
+- `src-tauri/crates/tracker-domain`: pure Rust domain core
 - `src-tauri/crates/tracker-storage`: SQLite WAL
-- `src-tauri/crates/tracker-app`: điều phối vòng lặp
-- `src-tauri/src`: vỏ Tauri mỏng
+- `src-tauri/crates/tracker-app`: orchestration loop
+- `src-tauri/src`: thin Tauri shell
+
+## Conventions
+
+- Code, comments, logs, commit messages, branch and tag names are in English.
+- User-facing UI text lives in locale files, never hard-coded in components.

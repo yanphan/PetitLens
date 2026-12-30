@@ -1,1 +1,1 @@
-//! Lớp hệ thống: thu hình theo màn hình.
+//! System layer: per-monitor screen capture.
