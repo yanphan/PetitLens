@@ -1,0 +1,15 @@
+[package]
+name = "tracker-app"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Điều phối: vòng lặp Sleep/Watch/Burst, nối các lớp, lập lịch nhắc việc."
+
+[lints]
+workspace = true
+
+[dependencies]
+sys-capture = { path = "../sys-capture" }
+sys-ocr = { path = "../sys-ocr" }
+tracker-domain = { path = "../tracker-domain" }
+tracker-storage = { path = "../tracker-storage" }

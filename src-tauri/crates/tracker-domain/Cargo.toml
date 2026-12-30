@@ -1,0 +1,11 @@
+[package]
+name = "tracker-domain"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Lõi thuần Rust: ROI, cổng lọc, Detector, khử trùng lặp, luật nhiệm vụ. Không phụ thuộc crate hệ thống."
+
+[lints]
+workspace = true
+
+[dependencies]

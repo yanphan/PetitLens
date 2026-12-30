@@ -1,0 +1,12 @@
+[package]
+name = "tracker-storage"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Lưu trữ: SQLite WAL, migration, truy vấn, xuất CSV/JSON."
+
+[lints]
+workspace = true
+
+[dependencies]
+tracker-domain = { path = "../tracker-domain" }

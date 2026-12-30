@@ -1,0 +1,11 @@
+[package]
+name = "sys-capture"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Lớp hệ thống: thu hình WGC theo màn hình, cắt ROI trên GPU, tone-mapping HDR, kiểm tra tiền cảnh."
+
+[lints]
+workspace = true
+
+[dependencies]
