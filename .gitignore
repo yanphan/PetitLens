@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Spikes
+spikes/*/target/
+spikes/*/out/
