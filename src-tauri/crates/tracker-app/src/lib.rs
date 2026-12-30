@@ -1,1 +1,1 @@
-//! Lớp điều phối: vòng lặp Adaptive FPS.
+//! Orchestration layer: adaptive frame-rate loop.

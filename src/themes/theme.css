@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Token thiết kế. Màu độ hiếm tách riêng khỏi màu thương hiệu. */
+/* Design tokens. Rarity colors are kept separate from brand colors. */
 :root {
   --bg: #f6f7f9;
   --surface: #ffffff;

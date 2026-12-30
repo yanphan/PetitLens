@@ -1,4 +1,4 @@
-//! Vỏ Tauri mỏng: cửa sổ, khay hệ thống, lệnh IPC. Logic nằm trong các crate con.
+//! Thin Tauri shell: windows, tray, IPC commands. Logic lives in the workspace crates.
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

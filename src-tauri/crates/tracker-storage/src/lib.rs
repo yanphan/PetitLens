@@ -1,1 +1,1 @@
-//! Lớp lưu trữ: SQLite WAL.
+//! Storage layer: SQLite WAL.

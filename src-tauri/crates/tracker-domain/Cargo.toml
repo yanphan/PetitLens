@@ -3,7 +3,7 @@ name = "tracker-domain"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "Lõi thuần Rust: ROI, cổng lọc, Detector, khử trùng lặp, luật nhiệm vụ. Không phụ thuộc crate hệ thống."
+description = "Pure Rust core: ROI, gates, detectors, deduplication, task rules. No system-crate dependencies."
 
 [lints]
 workspace = true

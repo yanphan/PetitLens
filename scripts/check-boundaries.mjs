@@ -1,5 +1,5 @@
-// Kiểm tra ranh giới phụ thuộc giữa các crate trong workspace.
-// Chạy: node scripts/check-boundaries.mjs
+// Checks dependency boundaries between workspace crates.
+// Usage: node scripts/check-boundaries.mjs
 import { execFileSync } from "node:child_process";
 
 const ALLOWED = {
@@ -23,18 +23,18 @@ let failed = false;
 for (const pkg of packages) {
   const allowed = ALLOWED[pkg.name];
   if (!allowed) {
-    console.error(`Crate "${pkg.name}" chưa khai báo trong ALLOWED của scripts/check-boundaries.mjs`);
+    console.error(`Crate "${pkg.name}" is not declared in ALLOWED in scripts/check-boundaries.mjs`);
     failed = true;
     continue;
   }
   for (const dep of pkg.dependencies) {
     if (!members.has(dep.name)) continue;
     if (!allowed.includes(dep.name)) {
-      console.error(`Vi phạm: "${pkg.name}" không được phụ thuộc "${dep.name}"`);
+      console.error(`Violation: "${pkg.name}" must not depend on "${dep.name}"`);
       failed = true;
     }
   }
 }
 
 if (failed) process.exit(1);
-console.log("Ranh giới crate hợp lệ.");
+console.log("Crate boundaries OK.");

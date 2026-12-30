@@ -1,4 +1,4 @@
-// Lớp duy nhất được phép gọi Tauri invoke/listen. Các phần khác của giao diện import từ đây.
+// The only module allowed to call Tauri invoke/listen. The rest of the UI imports from here.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 

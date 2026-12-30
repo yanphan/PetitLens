@@ -10,7 +10,7 @@ edition = "2024"
 unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.cargo]
-unused_dependencies = "allow" # tạm tắt: các crate còn là khung rỗng
+unused_dependencies = "allow" # temporary: crates are still empty skeletons
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
@@ -19,14 +19,14 @@ all = { level = "warn", priority = -1 }
 name = "petit-tracker"
 version.workspace = true
 edition.workspace = true
-description = "Petit Tracker: thống kê vật phẩm trong game bằng thị giác máy tính thụ động"
+description = "Petit Tracker: passive, vision-based in-game item statistics"
 publish = false
 
 [lints]
 workspace = true
 
 [lib]
-# Hậu tố `_lib` tránh xung đột tên với binary trên Windows (rust-lang/cargo#8519).
+# The `_lib` suffix avoids a name clash with the binary on Windows (rust-lang/cargo#8519).
 name = "petit_tracker_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 

@@ -1,8 +1,8 @@
 <#
-Đo CPU và RAM của một tiến trình trong N giây.
-Dùng: pwsh scripts/measure.ps1 -Name petit-tracker -Seconds 30
-In: CPU trung bình (% của một lõi logic chia cho số lõi), RAM working set và private (MB) trung bình và lớn nhất.
-Cộng cả tiến trình con (msedgewebview2) nếu có.
+Measures CPU and RAM of a process over N seconds.
+Usage: pwsh scripts/measure.ps1 -Name petit-tracker -Seconds 30
+Prints: average CPU (percent of total logical cores), average and peak working set and private memory (MB).
+Includes child processes (e.g. msedgewebview2).
 #>
 param(
   [Parameter(Mandatory)] [string] $Name,
@@ -31,7 +31,7 @@ $prev = $null
 $end = (Get-Date).AddSeconds($Seconds)
 while ((Get-Date) -lt $end) {
   $procs = @(Get-Tree $Name)
-  if ($procs.Count -eq 0) { Write-Error "Không thấy tiến trình '$Name'"; exit 1 }
+  if ($procs.Count -eq 0) { Write-Error "Process '$Name' not found"; exit 1 }
   $cpuSec = ($procs | ForEach-Object { $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum
   $now = Get-Date
   $ws = ($procs | Measure-Object -Property WorkingSet64 -Sum).Sum / 1MB

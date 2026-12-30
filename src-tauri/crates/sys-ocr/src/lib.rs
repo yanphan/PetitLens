@@ -1,1 +1,1 @@
-//! Lớp hệ thống: OCR cục bộ bằng ONNX Runtime.
+//! System layer: local OCR with ONNX Runtime.

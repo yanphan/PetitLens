@@ -3,7 +3,7 @@ name = "tracker-app"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "Điều phối: vòng lặp Sleep/Watch/Burst, nối các lớp, lập lịch nhắc việc."
+description = "Orchestration: Sleep/Watch/Burst loop, layer wiring, reminder scheduling."
 
 [lints]
 workspace = true
