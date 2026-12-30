@@ -27,6 +27,17 @@ pwsh scripts/measure.ps1 -Name petit-tracker -Seconds 30   # measure CPU and RAM
 - `src-tauri/crates/tracker-app`: orchestration loop
 - `src-tauri/src`: thin Tauri shell
 
+## Item data
+
+The raw dataset (`petit_planet_vi_dataset_ver1.zip`: 29 JSON files and 4,777 WebP images) is not in Git. Unzip it into `data-raw/`, then:
+
+```powershell
+node scripts/build-catalog.mjs      # -> src-tauri/resources/catalog.json (committed, bundled with the app)
+node scripts/build-asset-pack.mjs   # -> dist-assets/images-v1.zip + assets-manifest.json (uploaded as a release asset)
+```
+
+On startup the app loads `catalog.json` into the `items` table, and reloads it only when the catalog version stored in `app_settings` changes. Item icons are not bundled: the app will download the image pack after install.
+
 ## Conventions
 
 - Code, comments, logs, commit messages, branch and tag names are in English.
