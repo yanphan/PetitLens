@@ -1,6 +1,6 @@
 # Petit Tracker
 
-Windows desktop app that records in-game item pickups by passively reading the screen. It never sends keyboard or mouse input. The design plan (Vietnamese) is in [docs/petit_tracker_architecture_plan_ver3.md](docs/petit_tracker_architecture_plan_ver3.md).
+Windows desktop app that records in-game item pickups by passively reading the screen. It never sends keyboard or mouse input.
 
 ## Requirements
 

@@ -31,3 +31,6 @@ spikes/*/out/
 petit_planet_vi_dataset_*.zip
 data-raw/
 dist-assets/
+
+# Local docs (kept outside Git history)
+docs/
