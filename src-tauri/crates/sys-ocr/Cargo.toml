@@ -1,0 +1,11 @@
+[package]
+name = "sys-ocr"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Lớp hệ thống: nạp det.onnx và rec.onnx qua ort, nhận diện chữ trên ROI."
+
+[lints]
+workspace = true
+
+[dependencies]
