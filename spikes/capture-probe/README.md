@@ -18,10 +18,17 @@ $probe = ".\target\release\capture-probe.exe"
 & $probe monitors                      # monitors, adapter driving each one, HDR state
 & $probe foreground --seconds 30       # executable behind the foreground window
 & $probe capture --label NAME [--seconds 20] [--interval-ms 250] [--adapter N] [--format auto|sdr|hdr]
+& $probe record --session NAME [--out DIR] [--seconds 600] [--interval-ms 150] [--game PetitPlanet.exe]
 ```
 
+`record` follows the game window: it pauses while another window is in the foreground
+and maps the toast ROI onto the game's client area, so windowed mode works too. Each time
+a new, stable block of bright text appears in the ROI, it saves `NAME-NNN.png` (ROI only,
+never the full screen) and appends a line to `labels.jsonl` with `"label": null`.
+Re-running the same session continues the numbering.
+
 `capture` prints a report and appends one JSON line to `out/results.jsonl`. It saves
-`NAME-full-first.bmp`, `NAME-roi-first.bmp` and `NAME-roi-last.bmp` in `out/`.
+`NAME-full-first.png`, `NAME-roi-first.png` and `NAME-roi-last.png` in `out/`.
 `out/` is git-ignored because captures can contain personal information (UID, names).
 
 ## Scenario matrix

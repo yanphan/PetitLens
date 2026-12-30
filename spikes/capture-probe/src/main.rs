@@ -4,11 +4,13 @@
 //! (SDR, HDR, borderless, exclusive fullscreen) and measures what it costs.
 //! This is throwaway code: it favors clarity of measurements over structure.
 
-mod bmp;
 mod capture;
 mod foreground;
+mod gpu;
+mod image;
 mod monitors;
 mod pixels;
+mod record;
 mod sysinfo;
 
 use std::path::PathBuf;
@@ -21,6 +23,7 @@ USAGE:
   capture-probe monitors
   capture-probe foreground [--seconds N]
   capture-probe capture [OPTIONS]
+  capture-probe record --session NAME [OPTIONS]
 
 CAPTURE OPTIONS:
   --monitor N           Monitor index from `monitors` (default: primary)
@@ -32,6 +35,13 @@ CAPTURE OPTIONS:
   --keep-border         Do not try to remove the yellow capture border
   --label TEXT          Scenario name stored with the results (e.g. borderless-sdr)
   --out DIR             Output directory (default: out)
+
+RECORD OPTIONS:
+  --session NAME        Sub-folder and file prefix for this session (required)
+  --game EXE            Game executable to follow (default: PetitPlanet.exe)
+  --seconds N           Maximum run time (default: 600)
+  --interval-ms N       Process at most one frame per N ms (default: 150)
+  --monitor N, --adapter N, --out DIR   As for capture (default out: out/record)
 ";
 
 fn main() -> ExitCode {
@@ -43,6 +53,13 @@ fn main() -> ExitCode {
             let seconds = flag_value(&args, "--seconds").unwrap_or(30);
             foreground::watch(seconds)
         }
+        Some("record") => match parse_record_options(&args) {
+            Ok(options) => record::run(&options),
+            Err(message) => {
+                eprintln!("{message}\n\n{USAGE}");
+                return ExitCode::from(2);
+            }
+        },
         Some("capture") => match parse_capture_options(&args) {
             Ok(options) => capture::run(&options),
             Err(message) => {
@@ -101,6 +118,22 @@ fn parse_capture_options(args: &[String]) -> Result<CaptureOptions, String> {
         remove_border: !args.iter().any(|a| a == "--keep-border"),
         label: string_value(args, "--label").unwrap_or_else(|| "unlabeled".to_owned()),
         out_dir: PathBuf::from(string_value(args, "--out").unwrap_or_else(|| "out".to_owned())),
+    })
+}
+
+fn parse_record_options(args: &[String]) -> Result<record::RecordOptions, String> {
+    let session = string_value(args, "--session").ok_or("record needs --session NAME")?;
+    if session.is_empty() || session.contains(['/', '\\', ':']) {
+        return Err(format!("invalid session name: {session}"));
+    }
+    Ok(record::RecordOptions {
+        monitor: flag_value(args, "--monitor"),
+        adapter: flag_value(args, "--adapter"),
+        seconds: flag_value(args, "--seconds").unwrap_or(600),
+        interval_ms: flag_value(args, "--interval-ms").unwrap_or(150),
+        game_exe: string_value(args, "--game").unwrap_or_else(|| "PetitPlanet.exe".to_owned()),
+        out_dir: PathBuf::from(string_value(args, "--out").unwrap_or_else(|| "out/record".to_owned())),
+        session,
     })
 }
 

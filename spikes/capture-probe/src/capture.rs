@@ -4,118 +4,58 @@
 //! border removed, MinUpdateInterval), copies only small regions to the CPU and
 //! records what that costs.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use windows::Foundation::{TimeSpan, TypedEventHandler};
-use windows::Graphics::Capture::{
-    Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureAccess,
-    GraphicsCaptureAccessKind, GraphicsCaptureItem, GraphicsCaptureSession,
-};
-use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
-use windows::Graphics::DirectX::DirectXPixelFormat;
-use windows::Win32::Foundation::{E_FAIL, HMODULE};
-use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_UNKNOWN};
-use windows::Win32::Graphics::Direct3D11::{
-    D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ,
-    D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
-    D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
-};
-use windows::Win32::Graphics::Dxgi::Common::{
-    DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_SAMPLE_DESC,
-};
-use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIDevice, IDXGIFactory1};
-use windows::Win32::System::WinRT::Direct3D11::{
-    CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess,
-};
-use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
-use windows::core::{Error, IInspectable, Interface, Result, factory};
+use windows::Graphics::Capture::Direct3D11CaptureFrame;
+use windows::Win32::Foundation::E_FAIL;
+use windows::core::{Error, Result};
 
-use crate::monitors::{self, Monitor, wide_to_string};
-use crate::pixels::{self, PixelKind, RegionStats};
+use crate::gpu::{self, CaptureSession, FrameTexture, Readback, Region, SessionFlags, SessionOptions};
+use crate::monitors::{self, Monitor};
+use crate::pixels::PixelKind;
 use crate::sysinfo::{self, Memory};
 use crate::{CaptureOptions, FormatChoice};
 
-/// Toast stack ROI from MaaPetit, in the 1280x720 reference frame.
-const TOAST_ROI_REF: (u32, u32, u32, u32) = (64, 326, 450, 128);
 /// Side of the square sampled at the screen center to detect black frames.
 const CENTER_SAMPLE: u32 = 128;
 
 pub fn run(options: &CaptureOptions) -> Result<()> {
-    if !GraphicsCaptureSession::IsSupported()? {
-        return Err(Error::new(E_FAIL, "Windows Graphics Capture is not supported on this system"));
-    }
     let monitor = pick_monitor(options.monitor)?;
     let use_hdr = match options.format {
         FormatChoice::Auto => monitor.hdr.unwrap_or(false),
         FormatChoice::Sdr => false,
         FormatChoice::Hdr => true,
     };
-    let pixel_format = if use_hdr {
-        DirectXPixelFormat::R16G16B16A16Float
-    } else {
-        DirectXPixelFormat::B8G8R8A8UIntNormalized
-    };
-
-    let (device, context, adapter_name) = create_device(options.adapter)?;
-    let winrt_device: IDirect3DDevice =
-        unsafe { CreateDirect3D11DeviceFromDXGIDevice(&device.cast::<IDXGIDevice>()?)? }.cast()?;
-
-    let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
-    let item: GraphicsCaptureItem = unsafe { interop.CreateForMonitor(monitor.handle)? };
-    let item_size = item.Size()?;
-
-    let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(&winrt_device, pixel_format, 2, item_size)?;
-    let session = pool.CreateCaptureSession(&item)?;
-
-    let cursor_result = session.SetIsCursorCaptureEnabled(false);
-    let border_access = if options.remove_border {
-        request_borderless_access()
-    } else {
-        "skipped".to_owned()
-    };
-    let border_result = if options.remove_border {
-        session.SetIsBorderRequired(false)
-    } else {
-        Ok(())
-    };
-    let min_update_result = if options.min_update {
-        session.SetMinUpdateInterval(TimeSpan {
-            duration: (options.interval_ms as i64) * 10_000,
-        })
-    } else {
-        Ok(())
-    };
-
+    let (device, context, adapter_name) = gpu::create_device(options.adapter)?;
     fs::create_dir_all(&options.out_dir).map_err(io_error)?;
     let shared = Arc::new(Mutex::new(Shared::new(
-        device,
-        context,
+        Readback::new(device.clone(), context),
         Duration::from_millis(options.interval_ms),
         options.out_dir.join(&options.label),
     )));
-
     let handler_state = Arc::clone(&shared);
-    let handler = TypedEventHandler::<Direct3D11CaptureFramePool, IInspectable>::new(move |sender, _| {
-        let pool = sender.ok()?;
-        let frame = pool.TryGetNextFrame()?;
-        let outcome = match handler_state.lock() {
-            Ok(mut state) => state.on_frame(&frame),
-            Err(_) => Ok(()),
-        };
-        if let Err(error) = outcome
-            && let Ok(mut state) = handler_state.lock()
-        {
-            state.record_error(&error);
-        }
-        frame.Close()
-    });
-    let token = pool.FrameArrived(&handler)?;
+    let (session, flags) = CaptureSession::start(
+        &monitor,
+        &device,
+        &SessionOptions {
+            hdr: use_hdr,
+            interval_ms: options.interval_ms,
+            min_update: options.min_update,
+            remove_border: options.remove_border,
+        },
+        move |frame| {
+            if let Ok(mut state) = handler_state.lock()
+                && let Err(error) = state.on_frame(frame)
+            {
+                state.record_error(&error);
+            }
+        },
+    )?;
 
     println!("Monitor:  {}", monitor.describe());
     println!("Device:   {adapter_name}");
@@ -127,7 +67,6 @@ pub fn run(options: &CaptureOptions) -> Result<()> {
     );
     println!("Running {} s. Use the game normally; this tool never sends input.", options.seconds);
 
-    session.StartCapture()?;
     let started = Instant::now();
     let warmup = Duration::from_secs((options.seconds / 4).clamp(1, 3));
     let mut cpu_start: Option<(u64, Instant)> = None;
@@ -160,9 +99,7 @@ pub fn run(options: &CaptureOptions) -> Result<()> {
     }
     let cpu_end = (sysinfo::process_cpu_time(), Instant::now());
 
-    pool.RemoveFrameArrived(token)?;
-    session.Close()?;
-    pool.Close()?;
+    session.stop()?;
 
     let state = shared.lock().map_err(|_| Error::new(E_FAIL, "state lock poisoned"))?;
     state.save_last_roi();
@@ -172,18 +109,7 @@ pub fn run(options: &CaptureOptions) -> Result<()> {
         device: adapter_name,
         hdr_format: use_hdr,
         interval_ms: options.interval_ms,
-        cursor_hidden: outcome_text(&cursor_result),
-        border_access,
-        border_removed: if options.remove_border {
-            outcome_text(&border_result)
-        } else {
-            "skipped".to_owned()
-        },
-        min_update: if options.min_update {
-            outcome_text(&min_update_result)
-        } else {
-            "skipped".to_owned()
-        },
+        flags,
         cpu_percent: cpu_start.map_or(0.0, |(cpu0, t0)| {
             let cpu_seconds = (cpu_end.0 - cpu0) as f64 / 1e7;
             let wall = cpu_end.1.duration_since(t0).as_secs_f64().max(1e-6);
@@ -210,81 +136,6 @@ fn pick_monitor(index: Option<usize>) -> Result<Monitor> {
     chosen.ok_or_else(|| Error::new(E_FAIL, "monitor not found; run `capture-probe monitors`"))
 }
 
-fn create_device(adapter: Option<u32>) -> Result<(ID3D11Device, ID3D11DeviceContext, String)> {
-    let dxgi_adapter: Option<IDXGIAdapter> = match adapter {
-        Some(index) => {
-            let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1()? };
-            Some(unsafe { factory.EnumAdapters1(index)? }.cast()?)
-        }
-        None => None,
-    };
-    let driver = if dxgi_adapter.is_some() {
-        D3D_DRIVER_TYPE_UNKNOWN
-    } else {
-        D3D_DRIVER_TYPE_HARDWARE
-    };
-    let mut device = None;
-    let mut context = None;
-    unsafe {
-        D3D11CreateDevice(
-            dxgi_adapter.as_ref(),
-            driver,
-            HMODULE::default(),
-            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-            None,
-            D3D11_SDK_VERSION,
-            Some(&mut device),
-            None,
-            Some(&mut context),
-        )?;
-    }
-    let device: ID3D11Device = device.ok_or_else(|| Error::new(E_FAIL, "no D3D11 device"))?;
-    let context = context.ok_or_else(|| Error::new(E_FAIL, "no D3D11 context"))?;
-    let name = unsafe { device.cast::<IDXGIDevice>()?.GetAdapter()?.GetDesc() }
-        .map(|d| wide_to_string(&d.Description))
-        .unwrap_or_default();
-    Ok((device, context, name))
-}
-
-/// Asks Windows for borderless capture access, with a timeout in case it shows a prompt.
-fn request_borderless_access() -> String {
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        let status = GraphicsCaptureAccess::RequestAccessAsync(GraphicsCaptureAccessKind::Borderless)
-            .and_then(|operation| operation.join());
-        let _ = sender.send(status);
-    });
-    match receiver.recv_timeout(Duration::from_secs(5)) {
-        Ok(Ok(status)) => match status.0 {
-            0 => "denied by system".to_owned(),
-            1 => "not declared by app".to_owned(),
-            2 => "denied by user".to_owned(),
-            3 => "user prompt required".to_owned(),
-            4 => "allowed".to_owned(),
-            other => format!("status {other}"),
-        },
-        Ok(Err(error)) => format!("error: {}", error.message()),
-        Err(_) => "timed out (a prompt may be open)".to_owned(),
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Region {
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
-}
-
-/// Scales the reference toast ROI to the frame. Assumes a 16:9 game image filling
-/// the monitor; letterbox handling is a Phase 3 concern.
-fn toast_roi(width: u32, height: u32) -> Region {
-    let (x, y, w, h) = TOAST_ROI_REF;
-    let sx = |v: u32| v * width / 1280;
-    let sy = |v: u32| v * height / 720;
-    clamp_region(Region { x: sx(x), y: sy(y), w: sx(w), h: sy(h) }, width, height)
-}
-
 fn center_region(width: u32, height: u32) -> Region {
     let side = CENTER_SAMPLE.min(width).min(height);
     Region {
@@ -293,24 +144,6 @@ fn center_region(width: u32, height: u32) -> Region {
         w: side,
         h: side,
     }
-}
-
-fn clamp_region(r: Region, width: u32, height: u32) -> Region {
-    let x = r.x.min(width.saturating_sub(1));
-    let y = r.y.min(height.saturating_sub(1));
-    Region {
-        x,
-        y,
-        w: r.w.min(width - x).max(1),
-        h: r.h.min(height - y).max(1),
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Slot {
-    Roi,
-    Center,
-    Full,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -333,36 +166,23 @@ struct Counters {
 }
 
 struct Shared {
-    device: ID3D11Device,
-    context: ID3D11DeviceContext,
+    readback: Readback,
     interval: Duration,
     image_prefix: PathBuf,
     last_processed: Option<Instant>,
-    staging: HashMap<Slot, (ID3D11Texture2D, u32, u32, DXGI_FORMAT)>,
     saved_first: bool,
     last_roi: Option<(u32, u32, Vec<u8>)>,
     counters: Counters,
     errors: Vec<String>,
 }
 
-// SAFETY: all access to the D3D11 device and immediate context goes through the
-// surrounding Mutex, so the context is never used from two threads at once.
-unsafe impl Send for Shared {}
-
 impl Shared {
-    fn new(
-        device: ID3D11Device,
-        context: ID3D11DeviceContext,
-        interval: Duration,
-        image_prefix: PathBuf,
-    ) -> Self {
+    fn new(readback: Readback, interval: Duration, image_prefix: PathBuf) -> Self {
         Self {
-            device,
-            context,
+            readback,
             interval,
             image_prefix,
             last_processed: None,
-            staging: HashMap::new(),
             saved_first: false,
             last_roi: None,
             counters: Counters::default(),
@@ -390,19 +210,12 @@ impl Shared {
 
         let frame_time = frame.SystemRelativeTime()?.duration;
         let started = Instant::now();
-        let texture: ID3D11Texture2D =
-            unsafe { frame.Surface()?.cast::<IDirect3DDxgiInterfaceAccess>()?.GetInterface()? };
-        let mut desc = D3D11_TEXTURE2D_DESC::default();
-        unsafe { texture.GetDesc(&mut desc) };
-        let content = frame.ContentSize()?;
-        let width = (content.Width.max(1) as u32).min(desc.Width);
-        let height = (content.Height.max(1) as u32).min(desc.Height);
-        let kind = pixel_kind(desc.Format)?;
-
-        let roi = toast_roi(width, height);
-        let (roi_rgb, roi_stats) = self.read_region(&texture, desc.Format, kind, roi, Slot::Roi)?;
-        let (_, center_stats) =
-            self.read_region(&texture, desc.Format, kind, center_region(width, height), Slot::Center)?;
+        let texture = FrameTexture::from_frame(frame)?;
+        let (width, height) = (texture.width, texture.height);
+        let whole = Region { x: 0, y: 0, w: width, h: height };
+        let roi = gpu::toast_roi(whole, width, height);
+        let (roi_rgb, roi_stats) = self.readback.read(&texture, roi, "roi")?;
+        let (_, center_stats) = self.readback.read(&texture, center_region(width, height), "center")?;
         let readback_ms = started.elapsed().as_secs_f64() * 1e3;
         let latency_ms = (sysinfo::qpc_now_100ns() - frame_time) as f64 / 1e4;
 
@@ -417,7 +230,7 @@ impl Shared {
         }
         c.frame_size = Some((width, height));
         c.roi = Some((roi.x, roi.y, roi.w, roi.h));
-        c.pixel_format = Some(match kind {
+        c.pixel_format = Some(match texture.kind {
             PixelKind::Bgra8 => "BGRA8",
             PixelKind::Rgba16Float => "RGBA16F",
         });
@@ -431,89 +244,18 @@ impl Shared {
             self.saved_first = true;
             self.save("roi-first", roi.w, roi.h, &roi_rgb);
             // One-time full-frame readback for visual inspection; not part of the timings.
-            let full = Region { x: 0, y: 0, w: width, h: height };
-            if let Ok((rgb, _)) = self.read_region(&texture, desc.Format, kind, full, Slot::Full) {
+            if let Ok((rgb, _)) = self.readback.read(&texture, whole, "full") {
                 self.save("full-first", width, height, &rgb);
             }
-            self.staging.remove(&Slot::Full);
+            self.readback.release("full");
         }
         self.last_roi = Some((roi.w, roi.h, roi_rgb));
         Ok(())
     }
 
-    fn read_region(
-        &mut self,
-        source: &ID3D11Texture2D,
-        format: DXGI_FORMAT,
-        kind: PixelKind,
-        region: Region,
-        slot: Slot,
-    ) -> Result<(Vec<u8>, RegionStats)> {
-        let staging = self.staging_texture(slot, format, region.w, region.h)?;
-        let source_box = D3D11_BOX {
-            left: region.x,
-            top: region.y,
-            front: 0,
-            right: region.x + region.w,
-            bottom: region.y + region.h,
-            back: 1,
-        };
-        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-        unsafe {
-            self.context
-                .CopySubresourceRegion(&staging, 0, 0, 0, 0, source, 0, Some(&source_box));
-            self.context.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
-        }
-        // SAFETY: the staging texture is `region.h` rows of `RowPitch` bytes while mapped.
-        let result = unsafe {
-            pixels::convert(
-                mapped.pData as *const u8,
-                mapped.RowPitch as usize,
-                region.w as usize,
-                region.h as usize,
-                kind,
-            )
-        };
-        unsafe { self.context.Unmap(&staging, 0) };
-        Ok(result)
-    }
-
-    fn staging_texture(
-        &mut self,
-        slot: Slot,
-        format: DXGI_FORMAT,
-        width: u32,
-        height: u32,
-    ) -> Result<ID3D11Texture2D> {
-        if let Some((texture, w, h, f)) = self.staging.get(&slot)
-            && *w == width
-            && *h == height
-            && *f == format
-        {
-            return Ok(texture.clone());
-        }
-        let desc = D3D11_TEXTURE2D_DESC {
-            Width: width,
-            Height: height,
-            MipLevels: 1,
-            ArraySize: 1,
-            Format: format,
-            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
-            Usage: D3D11_USAGE_STAGING,
-            BindFlags: 0,
-            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
-            MiscFlags: 0,
-        };
-        let mut texture = None;
-        unsafe { self.device.CreateTexture2D(&desc, None, Some(&mut texture))? };
-        let texture = texture.ok_or_else(|| Error::new(E_FAIL, "no staging texture"))?;
-        self.staging.insert(slot, (texture.clone(), width, height, format));
-        Ok(texture)
-    }
-
     fn save(&self, name: &str, width: u32, height: u32, rgb: &[u8]) {
         let path = image_path(&self.image_prefix, name);
-        if let Err(error) = crate::bmp::write_rgb(&path, width, height, rgb) {
+        if let Err(error) = crate::image::write_png(&path, width, height, rgb) {
             eprintln!("could not save {}: {error}", path.display());
         }
     }
@@ -525,27 +267,12 @@ impl Shared {
     }
 }
 
-fn pixel_kind(format: DXGI_FORMAT) -> Result<PixelKind> {
-    match format {
-        DXGI_FORMAT_B8G8R8A8_UNORM => Ok(PixelKind::Bgra8),
-        DXGI_FORMAT_R16G16B16A16_FLOAT => Ok(PixelKind::Rgba16Float),
-        other => Err(Error::new(E_FAIL, format!("unexpected frame format {}", other.0))),
-    }
-}
-
 fn image_path(prefix: &Path, name: &str) -> PathBuf {
     let file = format!(
-        "{}-{name}.bmp",
+        "{}-{name}.png",
         prefix.file_name().map_or_else(|| "capture".into(), |f| f.to_string_lossy())
     );
     prefix.with_file_name(file)
-}
-
-fn outcome_text(result: &Result<()>) -> String {
-    match result {
-        Ok(()) => "ok".to_owned(),
-        Err(error) => format!("unsupported ({:?})", error.code()),
-    }
 }
 
 fn io_error(error: std::io::Error) -> Error {
@@ -573,10 +300,7 @@ struct Report {
     device: String,
     hdr_format: bool,
     interval_ms: u64,
-    cursor_hidden: String,
-    border_access: String,
-    border_removed: String,
-    min_update: String,
+    flags: SessionFlags,
     cpu_percent: f64,
     memory_avg: Memory,
     memory_peak: Memory,
@@ -602,7 +326,7 @@ impl Report {
         println!();
         println!("=== {} ===", self.label);
         println!("Session:   cursor hidden {} | border access {} | border removed {} | MinUpdateInterval {}",
-            self.cursor_hidden, self.border_access, self.border_removed, self.min_update);
+            self.flags.cursor_hidden, self.flags.border_access, self.flags.border_removed, self.flags.min_update);
         println!("Frames:    arrived {} ({:.1} fps) | processed {} | black {}",
             c.arrived, self.arrival_fps(), c.processed, c.black);
         println!("Frame:     {:?} {} | ROI {:?}", c.frame_size, c.pixel_format.unwrap_or("?"), c.roi);
@@ -639,10 +363,10 @@ impl Report {
             ("device", json_str(&self.device)),
             ("hdr_format", self.hdr_format.to_string()),
             ("interval_ms", self.interval_ms.to_string()),
-            ("cursor_hidden", json_str(&self.cursor_hidden)),
-            ("border_access", json_str(&self.border_access)),
-            ("border_removed", json_str(&self.border_removed)),
-            ("min_update", json_str(&self.min_update)),
+            ("cursor_hidden", json_str(&self.flags.cursor_hidden)),
+            ("border_access", json_str(&self.flags.border_access)),
+            ("border_removed", json_str(&self.flags.border_removed)),
+            ("min_update", json_str(&self.flags.min_update)),
             ("frames_arrived", c.arrived.to_string()),
             ("arrival_fps", format!("{:.2}", self.arrival_fps())),
             ("frames_processed", c.processed.to_string()),
@@ -681,7 +405,7 @@ impl Report {
     }
 }
 
-fn json_str(value: &str) -> String {
+pub fn json_str(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
     for ch in value.chars() {

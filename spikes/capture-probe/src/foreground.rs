@@ -3,15 +3,15 @@
 
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{CloseHandle, HWND, RECT};
+use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    ClientToScreen, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
 };
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    GetClientRect, GetForegroundWindow, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
 };
 use windows::core::{PWSTR, Result};
 
@@ -20,6 +20,8 @@ pub struct Foreground {
     pub exe_path: String,
     pub title: String,
     pub covers_monitor: bool,
+    /// Client area in screen coordinates (physical pixels).
+    pub client: Option<RECT>,
 }
 
 impl Foreground {
@@ -73,6 +75,7 @@ pub fn current() -> Option<Foreground> {
         exe_path: process_path(pid).unwrap_or_else(|| format!("pid {pid}")),
         title: window_title(hwnd),
         covers_monitor: covers_monitor(hwnd),
+        client: client_rect_on_screen(hwnd),
     })
 }
 
@@ -112,4 +115,19 @@ fn covers_monitor(hwnd: HWND) -> bool {
     }
     let m = info.rcMonitor;
     window.left <= m.left && window.top <= m.top && window.right >= m.right && window.bottom >= m.bottom
+}
+
+fn client_rect_on_screen(hwnd: HWND) -> Option<RECT> {
+    let mut client = RECT::default();
+    unsafe { GetClientRect(hwnd, &mut client) }.ok()?;
+    let mut origin = POINT { x: 0, y: 0 };
+    if !unsafe { ClientToScreen(hwnd, &mut origin) }.as_bool() {
+        return None;
+    }
+    Some(RECT {
+        left: origin.x,
+        top: origin.y,
+        right: origin.x + client.right,
+        bottom: origin.y + client.bottom,
+    })
 }
