@@ -1,98 +1,108 @@
 # PetitLens
 
-Windows desktop app that keeps fishing statistics for the Vietnamese client of Petit Planet. It reads the "caught a fish" toast from the game window, recognises the fish, and keeps count: fish per day and per lượt câu (fishing run), species, quality, fish per hour and the coins the catch is worth.
+*Windows app that keeps fishing statistics for the Vietnamese client of Petit Planet by reading the game screen.*
 
-Ứng dụng Windows thống kê câu cá cho Petit Planet bản tiếng Việt. App đọc thông báo câu được cá trên màn hình game, nhận ra loài cá rồi đếm: số cá theo ngày và theo lượt câu, loài, phẩm chất, số cá mỗi giờ và số Xu bán được.
+Ứng dụng Windows thống kê câu cá cho Petit Planet bản tiếng Việt. App đọc thông báo câu được cá trên màn hình game, nhận ra loài cá rồi ghi lại: số cá theo ngày và theo lượt câu, loài, phẩm chất, số cá mỗi giờ và số Xu bán được.
 
-## What it does and does not do
+## App làm gì và không làm gì
 
-- Reads pixels of the `PetitPlanet.exe` window only, through Windows Graphics Capture. Other windows and the rest of the screen are not captured.
-- Never sends keyboard or mouse input to the game and never reads or changes game memory or files.
-- Keeps all data on the computer, in `%LOCALAPPDATA%\com.petitlens.app\` (SQLite).
-- Goes online once, to download the fish icon pack after install (see [Item data](#item-data)).
+- Chỉ đọc hình của cửa sổ `PetitPlanet.exe` qua Windows Graphics Capture. Các cửa sổ khác và phần còn lại của màn hình không bị chụp.
+- Không gửi phím hay thao tác chuột vào game, không đọc hay sửa bộ nhớ và file của game.
+- Dữ liệu chỉ nằm trên máy, trong `%LOCALAPPDATA%\com.petitlens.app\` (SQLite).
+- Chỉ kết nối mạng một lần, để tải gói hình cá sau khi cài (xem [Dữ liệu vật phẩm](#dữ-liệu-vật-phẩm)).
 
-PetitLens is a fan-made tool. It is not affiliated with or endorsed by the makers of Petit Planet. Game names, item data and images belong to their owners.
+PetitLens là công cụ do người chơi tự làm, không liên quan và không được nhà phát hành Petit Planet bảo trợ. Tên, dữ liệu và hình ảnh trong game thuộc về chủ sở hữu của chúng.
 
-## Features
+## Tính năng
 
-- **Hôm nay**: today's fish, coins (min / average / max), fish per hour, fishing time, the latest catches and an hourly chart. The play day starts at 06:00.
-- **Thống kê**: the current automatic lượt, today, 7 / 30 days, this month or everything; species ranking, quality split, 24-hour cycle, every catch. An automatic lượt ends after a 5-minute break.
-- **Lượt câu**: fishing runs you open and end yourself (for example when fishing for someone else), with a summary to copy and send.
-- **Tiền**: sell raw, or cook Súp Cá Theo Mùa at ×1.1, ×1.15 or ×1.2.
-- **Mini Overlay**: a small always-on-top panel over the game.
-- Keeps counting from the tray when the window is closed, and while the game is behind other windows.
+- **Hôm nay**: số cá, tiền (thấp nhất / trung bình / cao nhất), số cá mỗi giờ, thời gian câu, những con vừa câu được và biểu đồ theo giờ. Ngày chơi bắt đầu lúc 06:00.
+- **Thống kê**: lượt tự động hiện tại, hôm nay, 7 ngày, 30 ngày, tháng này hoặc toàn bộ; xếp hạng loài, tỷ lệ phẩm chất, chu kỳ 24 giờ, từng con đã câu. Nghỉ hơn 5 phút thì app tính sang lượt tự động mới.
+- **Lượt câu**: lượt bạn tự mở và tự kết thúc (ví dụ khi câu thuê cho người khác), có bản tóm tắt để sao chép gửi đi. Lượt chưa kết thúc sẽ tự đóng lúc 06:00.
+- **Cách tính tiền**: bán cá sống, hoặc nấu Súp Cá Theo Mùa ở mức ×1,1, ×1,15 hay ×1,2.
+- **Mini Overlay**: khung nhỏ luôn nổi trên game.
+- Vẫn đếm khi đóng cửa sổ (app chạy dưới khay hệ thống) và khi game bị cửa sổ khác che.
 
-Best results with the game in borderless full screen at 1920×1080; other sizes are scaled but less tested. The UID is read in full screen only.
+## Cài đặt
 
-## Build from source
+1. Tải bộ cài `PetitLens_<phiên bản>_x64-setup.exe` ở mục [Releases](../../releases) rồi chạy. Bộ cài cài cho riêng tài khoản Windows đang dùng, không cần quyền quản trị.
+2. Bộ cài chưa có chữ ký số nên Windows có thể hiện "Windows đã bảo vệ máy tính của bạn". Bấm **Thông tin thêm** rồi **Vẫn chạy**.
+3. Mở Petit Planet và câu cá như bình thường. App tự đếm mỗi khi có thông báo câu được cá.
 
-Requirements:
+Yêu cầu: Windows 10 bản 2004 trở lên hoặc Windows 11, 64-bit. Máy chưa có WebView2 thì bộ cài tự tải về.
 
-- Windows 10 2004 or later (Windows 11 recommended)
-- Rust (MSVC toolchain), Visual Studio Build Tools with the C++ workload (includes CMake), Node.js, pnpm, git
+App chạy tốt nhất khi game để chế độ Toàn màn hình (không viền) ở 1920×1080. Các độ phân giải khác được co giãn theo nhưng ít được thử hơn. UID chỉ đọc được ở chế độ Toàn màn hình.
 
-`sys-ocr` links a minimal static build of Tesseract 5.5.1 and Leptonica 1.85.0 (no image codecs, training tools, libarchive, libcurl or OpenMP). Build it once, about 4 minutes:
+Đóng cửa sổ thì app vẫn chạy dưới khay; muốn thoát hẳn thì chuột phải vào biểu tượng ở khay và chọn Thoát. Cài bản mới đè lên bản cũ thì dữ liệu vẫn giữ nguyên.
+
+## Build từ mã nguồn
+
+Cần có:
+
+- Windows 10 bản 2004 trở lên (nên dùng Windows 11)
+- Rust (toolchain MSVC), Visual Studio Build Tools với workload C++ (có kèm CMake), Node.js, pnpm, git
+
+`sys-ocr` liên kết tĩnh một bản build tối giản của Tesseract 5.5.1 và Leptonica 1.85.0 (không có thư viện đọc ảnh, công cụ huấn luyện, libarchive, libcurl hay OpenMP). Chỉ cần build một lần, mất khoảng 4 phút:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/build-tesseract.ps1   # -> src-tauri/vendor/tesseract (git-ignored)
+powershell -ExecutionPolicy Bypass -File scripts/build-tesseract.ps1   # -> src-tauri/vendor/tesseract (git bỏ qua)
 ```
 
-Set `TESSERACT_DIR` to use a build elsewhere. The Vietnamese model is `src-tauri/resources/tessdata/vie.traineddata` (tessdata_fast, Apache 2.0).
+Đặt biến `TESSERACT_DIR` nếu muốn dùng bản build ở chỗ khác. Mô hình tiếng Việt nằm ở `src-tauri/resources/tessdata/vie.traineddata` (tessdata_fast, giấy phép Apache 2.0).
 
 ```powershell
 pnpm install
-pnpm tauri dev      # run the app
-pnpm tauri build    # installer in src-tauri/target/release/bundle/nsis/
+pnpm tauri dev      # chạy app
+pnpm tauri build    # bộ cài nằm ở src-tauri/target/release/bundle/nsis/
 ```
 
-Development checks (CI runs the first four):
+Các lệnh kiểm tra khi phát triển (CI chạy bốn lệnh đầu):
 
 ```powershell
-node scripts/check-boundaries.mjs                # dependency boundaries between crates
+node scripts/check-boundaries.mjs                # kiểm tra phụ thuộc giữa các crate
 cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --workspace
-pwsh scripts/measure.ps1 -Name petitlens -Seconds 30   # CPU and RAM of a running app
-cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example capture_cli -- --seconds 60   # read toasts and the UID from the running game
-cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example ocr_eval -- DIR [TRUTH]       # score toast OCR on saved crops
-cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example fishing_eval -- DIR [TRUTH]   # score the catch counter on recorded toast sequences
+pwsh scripts/measure.ps1 -Name petitlens -Seconds 30   # đo CPU và RAM của app đang chạy
+cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example capture_cli -- --seconds 60   # đọc thông báo và UID từ game đang chạy
+cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example ocr_eval -- DIR [TRUTH]       # chấm OCR trên ảnh thông báo đã lưu
+cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example fishing_eval -- DIR [TRUTH]   # chấm bộ đếm cá trên chuỗi khung đã ghi
 ```
 
-The crops and sequences the two `_eval` tools score are screen captures and stay outside the repository.
+Ảnh và chuỗi khung mà hai công cụ `_eval` chấm là ảnh chụp màn hình, nên không đưa vào repo.
 
-## Layout
+## Cấu trúc thư mục
 
-- `src/`: UI (React 19, TypeScript, Tailwind v4, Zustand)
-- `src-tauri/src`: thin Tauri shell (windows, tray, IPC, image protocol)
-- `src-tauri/crates/sys-capture`: Windows Graphics Capture of the game window
-- `src-tauri/crates/sys-ocr`: Tesseract bindings
-- `src-tauri/crates/petitlens-domain`: pure Rust core (toast layout, catalog matching, catch counting, pricing, play day)
+- `src/`: giao diện (React 19, TypeScript, Tailwind v4, Zustand)
+- `src-tauri/src`: lớp vỏ Tauri mỏng (cửa sổ, khay, IPC, giao thức hiển thị hình)
+- `src-tauri/crates/sys-capture`: thu hình cửa sổ game bằng Windows Graphics Capture
+- `src-tauri/crates/sys-ocr`: gọi Tesseract
+- `src-tauri/crates/petitlens-domain`: lõi Rust thuần (vị trí thông báo, so khớp danh mục, đếm cá, tính tiền, ngày chơi)
 - `src-tauri/crates/petitlens-storage`: SQLite (WAL)
-- `src-tauri/crates/petitlens-app`: live loop, views, image pack installer
-- `scripts/`: catalog and image pack builders, Tesseract build, crate boundary check
+- `src-tauri/crates/petitlens-app`: vòng lặp đếm cá, dữ liệu cho giao diện, cài gói hình
+- `scripts/`: dựng danh mục và gói hình, build Tesseract, kiểm tra phụ thuộc giữa các crate, Worker phát gói hình
 
-## Item data
+## Dữ liệu vật phẩm
 
-`src-tauri/resources/catalog.json` is committed and bundled: item ids, Vietnamese names, categories, quality, 1-star sell price and whether a fish goes into Súp Cá Theo Mùa. On startup the app loads it into SQLite, and reloads it only when its version changes. It is built from a Vietnamese dataset that is not in this repository:
+`src-tauri/resources/catalog.json` được đưa vào repo và đóng kèm app. File gồm id, tên tiếng Việt, loại, phẩm chất, giá bán 1 sao và việc cá có nấu được Súp Cá Theo Mùa hay không. Khi khởi động, app nạp file này vào SQLite và chỉ nạp lại khi phiên bản danh mục thay đổi. Danh mục được tạo từ một bộ dữ liệu tiếng Việt không nằm trong repo:
 
 ```powershell
 node scripts/build-catalog.mjs      # data-raw/ -> src-tauri/resources/catalog.json
 node scripts/build-asset-pack.mjs   # data-raw/ -> dist-assets/images-v1.zip + src-tauri/resources/assets-pack.json
 ```
 
-Item icons are not in Git or in the installer. `build-asset-pack.mjs` packs the fish icons (about 1.1 MB) and pins the pack's version, size, SHA-256 and URL in `src-tauri/resources/assets-pack.json`. On first start the app downloads it (sending an `X-Petit-Client` header), checks the SHA-256, extracts it to `%LOCALAPPDATA%\com.petitlens.app\images-v<N>\` and shows it as `http://petimg.localhost/images/...`. Without the pack the app still counts and shows a plain fish glyph.
+Hình vật phẩm không có trong Git và trong bộ cài. `build-asset-pack.mjs` đóng gói hình cá (khoảng 1,1 MB) và ghi phiên bản, kích thước, mã SHA-256 cùng link tải vào `src-tauri/resources/assets-pack.json`. Lần đầu mở, app tải gói này về (kèm header `X-Petit-Client`), kiểm tra SHA-256, giải nén vào `%LOCALAPPDATA%\com.petitlens.app\images-v<N>\` và hiển thị qua `http://petimg.localhost/images/...`. Không có gói hình thì app vẫn đếm bình thường và hiện biểu tượng cá đơn giản.
 
-- Set the host: `node scripts/build-asset-pack.mjs --url https://.../images-v1.zip`, then upload the zip there.
-- Debug builds install from `dist-assets/images-v<N>.zip` when it exists; any build installs from the zip named by `PETIT_ASSETS_ZIP`.
-- `scripts/assets-worker.js` is a Cloudflare Worker that serves the pack from a private R2 bucket only to requests carrying the app's header.
+- Gói hình được phát từ một bucket R2 riêng tư qua Worker `scripts/assets-worker.js`. Worker chỉ trả file cho request có header của app. Cách deploy và đổi gói ghi ở đầu file đó và trong `scripts/wrangler.toml`.
+- Đổi link tải: `node scripts/build-asset-pack.mjs --url https://.../images-v<N>.zip`, upload file zip lên đó rồi build lại app.
+- Bản debug cài từ `dist-assets/images-v<N>.zip` nếu file có sẵn. Mọi bản build đều cài từ file zip chỉ định bằng biến `PETIT_ASSETS_ZIP`.
 
-## Conventions
+## Quy ước
 
-- Code, comments, logs, commit messages, branch and tag names are in English; UI text is Vietnamese.
-- Only `src/services/ipc.ts` talks to Tauri; the rest of the UI imports from it.
+- Code, comment, log, commit message, tên nhánh và tag viết bằng tiếng Anh. Giao diện và README viết bằng tiếng Việt.
+- Chỉ `src/services/ipc.ts` gọi Tauri; phần còn lại của giao diện dùng qua file này.
 
-## License
+## Giấy phép
 
-The source code is licensed under the [GNU General Public License v3.0 or later](LICENSE). You may use, change and share it; if you distribute a changed version, you must publish its source under the same license.
+Mã nguồn được phát hành theo [GNU General Public License v3.0 trở lên](LICENSE). Bạn được dùng, sửa và chia sẻ; nếu phát hành bản đã sửa thì phải công khai mã nguồn theo cùng giấy phép.
 
-The license covers the code in this repository only. Game names, item facts and item images belong to the makers of Petit Planet and are not licensed here. The bundled Vietnamese Tesseract model keeps its own Apache 2.0 license (see `src-tauri/resources/tessdata/`).
+Giấy phép chỉ áp dụng cho mã nguồn trong repo này. Tên, dữ liệu và hình vật phẩm trong game thuộc về nhà phát hành Petit Planet và không nằm trong giấy phép. Mô hình Tesseract tiếng Việt đi kèm giữ giấy phép Apache 2.0 riêng (xem `src-tauri/resources/tessdata/`).
