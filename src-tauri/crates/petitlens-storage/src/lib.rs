@@ -3,9 +3,9 @@
 use std::fmt;
 use std::path::Path;
 
+use petitlens_domain::catalog::CatalogEntry;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
-use tracker_domain::catalog::CatalogEntry;
 
 mod fishing;
 mod manual;

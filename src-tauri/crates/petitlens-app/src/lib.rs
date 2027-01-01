@@ -8,7 +8,7 @@ pub mod report;
 pub mod toast_reader;
 pub mod views;
 
-pub use tracker_storage::{CatalogSync, DEFAULT_ACCOUNT, FishingFilter, Storage};
+pub use petitlens_storage::{CatalogSync, DEFAULT_ACCOUNT, FishingFilter, Storage};
 
 /// Opens the database and makes sure `items` holds the bundled catalog.
 pub fn open_storage(

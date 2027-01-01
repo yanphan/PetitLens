@@ -1,6 +1,6 @@
 //! Scores toast OCR on a folder of toast ROI images (plan step 2.3).
 //!
-//!     cargo run --release -p tracker-app --example ocr_eval -- DIR [TRUTH]
+//!     cargo run --release -p petitlens-app --example ocr_eval -- DIR [TRUTH]
 //!
 //! DIR holds toast ROI PNGs as written by `capture-probe record` (read in name order).
 //! TRUTH, optional, is a text file with the expected name of each image's top line, one
@@ -10,8 +10,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use tracker_domain::catalog::{MatchResult, Matcher};
-use tracker_domain::toast::{RgbView, cut_lines};
+use petitlens_domain::catalog::{MatchResult, Matcher};
+use petitlens_domain::toast::{RgbView, cut_lines};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let load_start = Instant::now();
     let mut ocr = sys_ocr::Ocr::new(&res.join("tessdata"), "vie")?;
     let load_ms = load_start.elapsed().as_secs_f64() * 1e3;
-    let mut storage = tracker_storage::Storage::open_in_memory()?;
+    let mut storage = petitlens_storage::Storage::open_in_memory()?;
     storage.sync_catalog(&std::fs::read_to_string(res.join("catalog.json"))?)?;
     let matcher = Matcher::new(storage.catalog_entries()?);
 

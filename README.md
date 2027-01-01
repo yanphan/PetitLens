@@ -1,4 +1,4 @@
-# Petit Tracker
+# PetitLens
 
 Windows desktop app that keeps fishing statistics for the Vietnamese client of Petit Planet. It reads the "caught a fish" toast from the game window, recognises the fish, and keeps count: fish per day and per lượt câu (fishing run), species, quality, fish per hour and the coins the catch is worth.
 
@@ -8,10 +8,10 @@ Windows desktop app that keeps fishing statistics for the Vietnamese client of P
 
 - Reads pixels of the `PetitPlanet.exe` window only, through Windows Graphics Capture. Other windows and the rest of the screen are not captured.
 - Never sends keyboard or mouse input to the game and never reads or changes game memory or files.
-- Keeps all data on the computer, in `%LOCALAPPDATA%\com.pettracker.app\` (SQLite).
+- Keeps all data on the computer, in `%LOCALAPPDATA%\com.petitlens.app\` (SQLite).
 - Goes online once, to download the fish icon pack after install (see [Item data](#item-data)).
 
-Petit Tracker is a fan-made tool. It is not affiliated with or endorsed by the makers of Petit Planet. Game names, item data and images belong to their owners.
+PetitLens is a fan-made tool. It is not affiliated with or endorsed by the makers of Petit Planet. Game names, item data and images belong to their owners.
 
 ## Features
 
@@ -52,10 +52,10 @@ node scripts/check-boundaries.mjs                # dependency boundaries between
 cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --workspace
-pwsh scripts/measure.ps1 -Name petit-tracker -Seconds 30   # CPU and RAM of a running app
-cargo run --release --manifest-path src-tauri/Cargo.toml -p tracker-app --example capture_cli -- --seconds 60   # read toasts and the UID from the running game
-cargo run --release --manifest-path src-tauri/Cargo.toml -p tracker-app --example ocr_eval -- DIR [TRUTH]       # score toast OCR on saved crops
-cargo run --release --manifest-path src-tauri/Cargo.toml -p tracker-app --example fishing_eval -- DIR [TRUTH]   # score the catch counter on recorded toast sequences
+pwsh scripts/measure.ps1 -Name petitlens -Seconds 30   # CPU and RAM of a running app
+cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example capture_cli -- --seconds 60   # read toasts and the UID from the running game
+cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example ocr_eval -- DIR [TRUTH]       # score toast OCR on saved crops
+cargo run --release --manifest-path src-tauri/Cargo.toml -p petitlens-app --example fishing_eval -- DIR [TRUTH]   # score the catch counter on recorded toast sequences
 ```
 
 The crops and sequences the two `_eval` tools score are screen captures and stay outside the repository.
@@ -66,9 +66,9 @@ The crops and sequences the two `_eval` tools score are screen captures and stay
 - `src-tauri/src`: thin Tauri shell (windows, tray, IPC, image protocol)
 - `src-tauri/crates/sys-capture`: Windows Graphics Capture of the game window
 - `src-tauri/crates/sys-ocr`: Tesseract bindings
-- `src-tauri/crates/tracker-domain`: pure Rust core (toast layout, catalog matching, catch counting, pricing, play day)
-- `src-tauri/crates/tracker-storage`: SQLite (WAL)
-- `src-tauri/crates/tracker-app`: live loop, views, image pack installer
+- `src-tauri/crates/petitlens-domain`: pure Rust core (toast layout, catalog matching, catch counting, pricing, play day)
+- `src-tauri/crates/petitlens-storage`: SQLite (WAL)
+- `src-tauri/crates/petitlens-app`: live loop, views, image pack installer
 - `scripts/`: catalog and image pack builders, Tesseract build, crate boundary check
 
 ## Item data
@@ -80,7 +80,7 @@ node scripts/build-catalog.mjs      # data-raw/ -> src-tauri/resources/catalog.j
 node scripts/build-asset-pack.mjs   # data-raw/ -> dist-assets/images-v1.zip + src-tauri/resources/assets-pack.json
 ```
 
-Item icons are not in Git or in the installer. `build-asset-pack.mjs` packs the fish icons (about 1.1 MB) and pins the pack's version, size, SHA-256 and URL in `src-tauri/resources/assets-pack.json`. On first start the app downloads it (sending an `X-Petit-Client` header), checks the SHA-256, extracts it to `%LOCALAPPDATA%\com.pettracker.app\images-v<N>\` and shows it as `http://petimg.localhost/images/...`. Without the pack the app still counts and shows a plain fish glyph.
+Item icons are not in Git or in the installer. `build-asset-pack.mjs` packs the fish icons (about 1.1 MB) and pins the pack's version, size, SHA-256 and URL in `src-tauri/resources/assets-pack.json`. On first start the app downloads it (sending an `X-Petit-Client` header), checks the SHA-256, extracts it to `%LOCALAPPDATA%\com.petitlens.app\images-v<N>\` and shows it as `http://petimg.localhost/images/...`. Without the pack the app still counts and shows a plain fish glyph.
 
 - Set the host: `node scripts/build-asset-pack.mjs --url https://.../images-v1.zip`, then upload the zip there.
 - Debug builds install from `dist-assets/images-v<N>.zip` when it exists; any build installs from the zip named by `PETIT_ASSETS_ZIP`.

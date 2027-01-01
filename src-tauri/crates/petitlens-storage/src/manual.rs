@@ -6,8 +6,8 @@
 //! automatic fishing sessions, so both views stay available. At most one manual session
 //! per account is open at a time.
 
+use petitlens_domain::time::{day_bounds, play_time};
 use rusqlite::{OptionalExtension, Row, params};
-use tracker_domain::time::{day_bounds, play_time};
 
 use crate::{FishingFilter, Result, Storage};
 
@@ -194,7 +194,7 @@ impl Storage {
 mod tests {
     use super::EndReason;
     use crate::{DEFAULT_ACCOUNT, Storage};
-    use tracker_domain::time::day_bounds;
+    use petitlens_domain::time::day_bounds;
 
     const UTC7: i32 = 7 * 3600;
     const MIN: i64 = 60_000;

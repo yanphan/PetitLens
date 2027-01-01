@@ -1,6 +1,6 @@
 <#
 Measures CPU and RAM of a process over N seconds.
-Usage: pwsh scripts/measure.ps1 -Name petit-tracker -Seconds 30
+Usage: pwsh scripts/measure.ps1 -Name petitlens -Seconds 30
 Prints: average CPU (percent of total logical cores), average and peak working set and private memory (MB).
 Includes child processes (e.g. msedgewebview2).
 #>

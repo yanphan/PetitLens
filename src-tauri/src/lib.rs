@@ -1,12 +1,16 @@
 //! Thin Tauri shell: windows, tray, IPC commands. Logic lives in the workspace crates.
 //!
-//! On start it opens the database and starts [`tracker_app::live`], which counts catches
-//! in the background. Commands read views from `tracker_app::views`; the live loop's
+//! On start it opens the database and starts [`petitlens_app::live`], which counts catches
+//! in the background. Commands read views from `petitlens_app::views`; the live loop's
 //! status and catches are forwarded as the `live://status` and `live://catch` events.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use petitlens_app::assets::{self, AssetPack, Source, Stage};
+use petitlens_app::live::{GAME_EXE, LAST_UID_KEY, Live, LiveConfig, LiveEvent, LiveStatus};
+use petitlens_app::views::{self, StatsQuery};
+use petitlens_app::{DEFAULT_ACCOUNT, FishingFilter, Storage};
 use serde::Serialize;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::path::BaseDirectory;
@@ -15,10 +19,6 @@ use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl,
     WebviewWindowBuilder, WindowEvent, Wry,
 };
-use tracker_app::assets::{self, AssetPack, Source, Stage};
-use tracker_app::live::{GAME_EXE, LAST_UID_KEY, Live, LiveConfig, LiveEvent, LiveStatus};
-use tracker_app::views::{self, StatsQuery};
-use tracker_app::{DEFAULT_ACCOUNT, FishingFilter, Storage};
 
 struct App {
     storage: Arc<Mutex<Storage>>,
@@ -87,7 +87,7 @@ fn status(app: State<'_, App>) -> StatusDto {
 
 #[tauri::command]
 fn today_view(app: State<'_, App>) -> CmdResult<views::TodayView> {
-    views::today(&app.storage(), tracker_app::unix_ms_now(), app.utc_offset).map_err(err)
+    views::today(&app.storage(), petitlens_app::unix_ms_now(), app.utc_offset).map_err(err)
 }
 
 #[tauri::command]
@@ -95,7 +95,7 @@ fn stats_view(app: State<'_, App>, query: StatsQuery) -> CmdResult<views::StatsV
     views::stats(
         &app.storage(),
         &query,
-        tracker_app::unix_ms_now(),
+        petitlens_app::unix_ms_now(),
         app.utc_offset,
     )
     .map_err(err)
@@ -105,7 +105,7 @@ fn stats_view(app: State<'_, App>, query: StatsQuery) -> CmdResult<views::StatsV
 fn manual_list(app: State<'_, App>, limit: Option<u32>) -> CmdResult<Vec<views::ManualDto>> {
     views::manual_list(
         &app.storage(),
-        tracker_app::unix_ms_now(),
+        petitlens_app::unix_ms_now(),
         app.utc_offset,
         limit.unwrap_or(100),
     )
@@ -123,7 +123,7 @@ struct ManualDetail {
 #[tauri::command]
 fn manual_detail(app: State<'_, App>, id: i64) -> CmdResult<Option<ManualDetail>> {
     let storage = app.storage();
-    let now = tracker_app::unix_ms_now();
+    let now = petitlens_app::unix_ms_now();
     let Some(m) = storage.manual_session(id).map_err(err)? else {
         return Ok(None);
     };
@@ -146,7 +146,7 @@ fn manual_start(
     label: Option<String>,
 ) -> CmdResult<views::ManualDto> {
     let storage = app.storage();
-    let now = tracker_app::unix_ms_now();
+    let now = petitlens_app::unix_ms_now();
     let (m, _) = storage
         .start_manual_session(DEFAULT_ACCOUNT, label.as_deref(), now, app.utc_offset)
         .map_err(err)?;
@@ -159,7 +159,7 @@ fn manual_start(
 #[tauri::command]
 fn manual_stop(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option<views::ManualDto>> {
     let storage = app.storage();
-    let now = tracker_app::unix_ms_now();
+    let now = petitlens_app::unix_ms_now();
     let dto = storage
         .stop_manual_session(DEFAULT_ACCOUNT, now)
         .map_err(err)?
@@ -242,7 +242,7 @@ fn start_image_download(handle: &AppHandle) {
     let data_dir = app.data_dir.clone();
     let handle = handle.clone();
     std::thread::spawn(move || {
-        let client = format!("petit-tracker/{}", env!("CARGO_PKG_VERSION"));
+        let client = format!("petitlens/{}", env!("CARGO_PKG_VERSION"));
         let source = match &local {
             Some(path) => Source::File(path),
             None => Source::Url {
@@ -344,7 +344,7 @@ fn set_overlay(handle: &AppHandle, visible: bool) -> tauri::Result<()> {
                 .and_then(|v| Some((v.get("x")?.as_i64()? as i32, v.get("y")?.as_i64()? as i32)));
             let w =
                 WebviewWindowBuilder::new(handle, OVERLAY, WebviewUrl::App("index.html".into()))
-                    .title("Petit Tracker – Mini Overlay")
+                    .title("PetitLens – Mini Overlay")
                     .inner_size(OVERLAY_SIZE.0, OVERLAY_SIZE.1)
                     .decorations(false)
                     .transparent(true)
@@ -512,7 +512,7 @@ fn show_main(handle: &AppHandle) {
 }
 
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Mở Petit Tracker", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Mở PetitLens", true, None::<&str>)?;
     let overlay =
         CheckMenuItem::with_id(app, "overlay", "Mini Overlay", true, false, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Thoát", true, None::<&str>)?;
@@ -520,7 +520,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&open, &overlay, &sep, &quit])?;
     app.manage(OverlayMenu(overlay));
     let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("Petit Tracker")
+        .tooltip("PetitLens")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|handle, event| match event.id.as_ref() {
@@ -549,8 +549,33 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Carries data over from before the app was named PetitLens: the old data folder
+/// (`com.pettracker.app`) and database name (`tracker.db`). Runs before Tauri starts,
+/// because the WebView creates the new folder as soon as a window opens. Best effort;
+/// a failure leaves the old files where they are and the app starts with an empty database.
+fn move_old_data() {
+    let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) else {
+        return;
+    };
+    let data_dir = local.join("com.petitlens.app");
+    let old = local.join("com.pettracker.app");
+    if old.is_dir() && !data_dir.exists() {
+        let _ = std::fs::rename(&old, &data_dir);
+    }
+    if data_dir.join("petitlens.db").exists() {
+        return;
+    }
+    for ext in ["", "-wal", "-shm"] {
+        let from = data_dir.join(format!("tracker.db{ext}"));
+        if from.exists() {
+            let _ = std::fs::rename(from, data_dir.join(format!("petitlens.db{ext}")));
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    move_old_data();
     tauri::Builder::default()
         .setup(|app| {
             let data_dir = app.path().app_local_data_dir()?;
@@ -561,12 +586,13 @@ pub fn run() {
             let tessdata = app
                 .path()
                 .resolve("resources/tessdata", BaseDirectory::Resource)?;
-            let (storage, _) = tracker_app::open_storage(&data_dir.join("tracker.db"), &catalog)?;
+            let (storage, _) =
+                petitlens_app::open_storage(&data_dir.join("petitlens.db"), &catalog)?;
             let uid = storage
                 .setting(LAST_UID_KEY)?
                 .and_then(|v| v.as_str().map(str::to_owned));
             let storage = Arc::new(Mutex::new(storage));
-            let utc_offset = tracker_app::local_utc_offset_secs();
+            let utc_offset = petitlens_app::local_utc_offset_secs();
             let pack = app
                 .path()
                 .resolve("resources/assets-pack.json", BaseDirectory::Resource)

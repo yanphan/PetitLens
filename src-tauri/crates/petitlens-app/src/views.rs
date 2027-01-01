@@ -1,15 +1,15 @@
 //! What each screen shows, read from storage and shaped for the UI (serialized as
 //! camelCase JSON). The Tauri shell only forwards these.
 
-use serde::Serialize;
-use tracker_domain::pricing::{Amounts, PriceMode, PricedFish, StarWeights, star_prices, value};
-use tracker_domain::time::{day_bounds, play_time};
-use tracker_storage::{
+use petitlens_domain::pricing::{Amounts, PriceMode, PricedFish, StarWeights, star_prices, value};
+use petitlens_domain::time::{day_bounds, play_time};
+use petitlens_storage::{
     CatchRow, DEFAULT_ACCOUNT, EndReason, FishingFilter, FishingSummary, ManualSession, SpeciesRow,
     Storage,
 };
+use serde::Serialize;
 
-pub type Result<T> = tracker_storage::Result<T>;
+pub type Result<T> = petitlens_storage::Result<T>;
 
 const DAY_MS: i64 = 24 * 3600 * 1000;
 
@@ -547,8 +547,8 @@ fn mode_text(mode: &str) -> String {
             "nấu súp ×{}{}",
             level.multiplier_text().replace('.', ","),
             match scope {
-                tracker_domain::pricing::SoupScope::NormalOnly => ", chỉ cá thường",
-                tracker_domain::pricing::SoupScope::AllEligible => "",
+                petitlens_domain::pricing::SoupScope::NormalOnly => ", chỉ cá thường",
+                petitlens_domain::pricing::SoupScope::AllEligible => "",
             }
         ),
         _ => "bán sống".to_owned(),

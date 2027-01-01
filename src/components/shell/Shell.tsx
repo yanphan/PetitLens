@@ -14,7 +14,7 @@ export function TitleBar() {
     <header data-tauri-drag-region className="flex h-9 shrink-0 items-center bg-bg pl-3">
       <div data-tauri-drag-region className="flex flex-1 items-center gap-2 text-[13px] font-bold text-ink">
         <Logo size={20} />
-        <span data-tauri-drag-region>Petit Tracker</span>
+        <span data-tauri-drag-region>PetitLens</span>
       </div>
       {[
         { icon: <IconMin size={16} />, run: appWindow.minimize, label: "Thu nhỏ" },

@@ -5,10 +5,10 @@ import { execFileSync } from "node:child_process";
 const ALLOWED = {
   "sys-capture": [],
   "sys-ocr": [],
-  "tracker-domain": [],
-  "tracker-storage": ["tracker-domain"],
-  "tracker-app": ["sys-capture", "sys-ocr", "tracker-domain", "tracker-storage"],
-  "petit-tracker": ["tracker-app"],
+  "petitlens-domain": [],
+  "petitlens-storage": ["petitlens-domain"],
+  "petitlens-app": ["sys-capture", "sys-ocr", "petitlens-domain", "petitlens-storage"],
+  "petitlens": ["petitlens-app"],
 };
 
 const raw = execFileSync(

@@ -1,0 +1,11 @@
+# Cloudflare Worker that serves the image pack (see assets-worker.js).
+#   npx wrangler deploy --config scripts/wrangler.toml
+#   npx wrangler r2 object put petitlens-assets/images-v1.zip --file dist-assets/images-v1.zip --remote --config scripts/wrangler.toml
+name = "petitlens-assets"
+main = "assets-worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "ASSETS"
+bucket_name = "petitlens-assets"

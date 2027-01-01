@@ -1,4 +1,4 @@
-// Shapes returned by the Rust commands (tracker_app::views, serde camelCase).
+// Shapes returned by the Rust commands (petitlens_app::views, serde camelCase).
 
 export type Quality = "gold" | "purple" | "normal";
 

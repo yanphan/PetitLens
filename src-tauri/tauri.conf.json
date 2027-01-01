@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Petit Tracker",
+  "productName": "PetitLens",
   "version": "0.1.0",
-  "identifier": "com.pettracker.app",
+  "identifier": "com.petitlens.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Petit Tracker",
+        "title": "PetitLens",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,
@@ -54,6 +54,6 @@
       }
     },
     "shortDescription": "Đếm cá và thống kê câu cá cho Petit Planet",
-    "publisher": "Petit Tracker"
+    "publisher": "PetitLens"
   }
 }

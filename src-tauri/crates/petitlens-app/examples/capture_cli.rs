@@ -1,6 +1,6 @@
 //! Captures the game, reads the toast lines and the UID (plan steps 2.2 and 2.3).
 //!
-//!     cargo run --release -p tracker-app --example capture_cli -- [--seconds S] [--wait S] [--exe NAME]
+//!     cargo run --release -p petitlens-app --example capture_cli -- [--seconds S] [--wait S] [--exe NAME]
 //!
 //! Waits until a `PetitPlanet.exe` window exists, captures that window (its own
 //! content, also while other windows cover it), cuts
@@ -23,13 +23,13 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use petitlens_app::report;
+use petitlens_app::toast_reader::ToastReader;
+use petitlens_domain::fishing::{FishingDetector, LineRead, ToastFrame};
+use petitlens_domain::toast::{Rect, RgbView, toast_roi};
+use petitlens_domain::uid;
+use petitlens_storage::{DEFAULT_ACCOUNT, FishingFilter};
 use sys_capture::{CaptureOptions, Capturer, ForegroundTracker, GameArea, Region, game_area};
-use tracker_app::report;
-use tracker_app::toast_reader::ToastReader;
-use tracker_domain::fishing::{FishingDetector, LineRead, ToastFrame};
-use tracker_domain::toast::{Rect, RgbView, toast_roi};
-use tracker_domain::uid;
-use tracker_storage::{DEFAULT_ACCOUNT, FishingFilter};
 
 const GAME_EXE: &str = "PetitPlanet.exe";
 
@@ -63,9 +63,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .position(|a| a == "--db")
         .and_then(|i| args.get(i + 1))
         .map_or_else(|| out.join("fishing.db"), PathBuf::from);
-    let (mut storage, _) = tracker_app::open_storage(&db_path, &res.join("catalog.json"))?;
-    let utc_offset = tracker_app::local_utc_offset_secs();
-    let run_start = tracker_app::unix_ms_now();
+    let (mut storage, _) = petitlens_app::open_storage(&db_path, &res.join("catalog.json"))?;
+    let utc_offset = petitlens_app::local_utc_offset_secs();
+    let run_start = petitlens_app::unix_ms_now();
     if let Some(m) = storage.open_manual_session(DEFAULT_ACCOUNT, run_start)? {
         println!(
             "{}",
@@ -248,7 +248,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 lines: read.iter().map(|l| l.read).collect(),
             }) {
                 catches += 1;
-                let at = tracker_app::unix_ms_now();
+                let at = petitlens_app::unix_ms_now();
                 storage.record_catch(
                     DEFAULT_ACCOUNT,
                     matcher.entry(catch.entry).id,
@@ -335,7 +335,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "\n== this run ==\n{}",
         report::fishing_text(&storage, &this_run)?
     );
-    let end = tracker_app::unix_ms_now();
+    let end = petitlens_app::unix_ms_now();
     if let Some(m) = storage.open_manual_session(DEFAULT_ACCOUNT, end)? {
         println!(
             "{}",

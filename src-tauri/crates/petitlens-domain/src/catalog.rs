@@ -480,7 +480,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "timing only: cargo test --release -p tracker-domain -- --ignored --nocapture"]
+    #[ignore = "timing only: cargo test --release -p petitlens-domain -- --ignored --nocapture"]
     fn bundled_catalog_query_time() {
         let m = bundled();
         let lines = [

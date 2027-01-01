@@ -2115,14 +2115,49 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
-name = "petit-tracker"
+name = "petitlens"
 version = "0.1.0"
 dependencies = [
+ "petitlens-app",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
- "tracker-app",
+]
+
+[[package]]
+name = "petitlens-app"
+version = "0.1.0"
+dependencies = [
+ "petitlens-domain",
+ "petitlens-storage",
+ "png",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sys-capture",
+ "sys-ocr",
+ "ureq",
+ "windows 0.101.0",
+ "zip",
+]
+
+[[package]]
+name = "petitlens-domain"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "petitlens-storage"
+version = "0.1.0"
+dependencies = [
+ "petitlens-domain",
+ "rusqlite",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3422,41 +3457,6 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
-
-[[package]]
-name = "tracker-app"
-version = "0.1.0"
-dependencies = [
- "png",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sys-capture",
- "sys-ocr",
- "tracker-domain",
- "tracker-storage",
- "ureq",
- "windows 0.101.0",
- "zip",
-]
-
-[[package]]
-name = "tracker-domain"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "unicode-normalization",
-]
-
-[[package]]
-name = "tracker-storage"
-version = "0.1.0"
-dependencies = [
- "rusqlite",
- "serde",
- "serde_json",
- "tracker-domain",
-]
 
 [[package]]
 name = "tray-icon"

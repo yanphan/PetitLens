@@ -2,11 +2,14 @@
 
 use std::fmt::Write;
 
-use tracker_domain::pricing::{Amounts, PriceMode, Valuation};
-use tracker_storage::{EndReason, FishingFilter, ManualSession, Storage};
+use petitlens_domain::pricing::{Amounts, PriceMode, Valuation};
+use petitlens_storage::{EndReason, FishingFilter, ManualSession, Storage};
 
 /// Summary, species ranking, catches per hour of the play day and recent sessions.
-pub fn fishing_text(storage: &Storage, filter: &FishingFilter) -> tracker_storage::Result<String> {
+pub fn fishing_text(
+    storage: &Storage,
+    filter: &FishingFilter,
+) -> petitlens_storage::Result<String> {
     let s = storage.fishing_summary(filter)?;
     let mut out = String::new();
     let mins = s.active_secs / 60;
@@ -103,8 +106,8 @@ pub fn mode_text(mode: PriceMode) -> String {
             "Súp Cá Theo Mùa x{}{}",
             level.multiplier_text(),
             match scope {
-                tracker_domain::pricing::SoupScope::AllEligible => "",
-                tracker_domain::pricing::SoupScope::NormalOnly => ", normal fish only",
+                petitlens_domain::pricing::SoupScope::AllEligible => "",
+                petitlens_domain::pricing::SoupScope::NormalOnly => ", normal fish only",
             }
         ),
     }
@@ -140,7 +143,7 @@ pub fn manual_session_line(
     session: &ManualSession,
     now_ms: i64,
     utc_offset_secs: i32,
-) -> tracker_storage::Result<String> {
+) -> petitlens_storage::Result<String> {
     let s = storage.fishing_summary(&session.filter())?;
     let mode = storage.fishing_price_mode()?;
     let v = storage.fishing_value(&session.filter(), mode)?;
@@ -187,7 +190,7 @@ pub fn catch_list_text(
     filter: &FishingFilter,
     limit: u32,
     utc_offset_secs: i32,
-) -> tracker_storage::Result<String> {
+) -> petitlens_storage::Result<String> {
     let rows = storage.fishing_catches(filter, limit)?;
     let mut out = String::new();
     for row in &rows {

@@ -1,6 +1,6 @@
 //! Scores `FishingDetector` on recorded toast frames (plan steps 2.1a and 3.2).
 //!
-//!     cargo run --release -p tracker-app --example fishing_eval -- DIR [TRUTH]
+//!     cargo run --release -p petitlens-app --example fishing_eval -- DIR [TRUTH]
 //!
 //! DIR is either:
 //! - a session written by `capture-probe record --sequence` (the `cau-ca.cmd` launcher):
@@ -18,9 +18,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tracker_app::toast_reader::ToastReader;
-use tracker_domain::fishing::{FishingDetector, ToastFrame};
-use tracker_domain::toast::RgbView;
+use petitlens_app::toast_reader::ToastReader;
+use petitlens_domain::fishing::{FishingDetector, ToastFrame};
+use petitlens_domain::toast::RgbView;
 
 type Error = Box<dyn std::error::Error>;
 
@@ -31,7 +31,7 @@ fn main() -> Result<(), Error> {
         std::process::exit(2);
     };
     let res = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources");
-    let mut storage = tracker_storage::Storage::open_in_memory()?;
+    let mut storage = petitlens_storage::Storage::open_in_memory()?;
     storage.sync_catalog(&std::fs::read_to_string(res.join("catalog.json"))?)?;
     let mut reader = ToastReader::new(&res.join("tessdata"), &storage)?;
 

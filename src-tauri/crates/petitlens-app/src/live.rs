@@ -11,11 +11,11 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use petitlens_domain::fishing::{FishingDetector, ToastFrame};
+use petitlens_domain::toast::{Rect, RgbView, toast_roi};
+use petitlens_domain::uid;
+use petitlens_storage::{DEFAULT_ACCOUNT, Storage};
 use sys_capture::{CaptureOptions, Capturer, ForegroundTracker, GameArea, Region, game_area};
-use tracker_domain::fishing::{FishingDetector, ToastFrame};
-use tracker_domain::toast::{Rect, RgbView, toast_roi};
-use tracker_domain::uid;
-use tracker_storage::{DEFAULT_ACCOUNT, Storage};
 
 use crate::toast_reader::ToastReader;
 

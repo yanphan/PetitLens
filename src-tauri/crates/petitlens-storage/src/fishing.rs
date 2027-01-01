@@ -1,15 +1,15 @@
 //! Fishing catches: recording them into sessions, and the totals the Fishing screen shows.
 //!
 //! Each catch is one `item_events` row with `source = 'catch'`, in a `sessions` row of
-//! `kind = 'fishing'` chosen by [`tracker_domain::session::next_step`], and adds one to
+//! `kind = 'fishing'` chosen by [`petitlens_domain::session::next_step`], and adds one to
 //! `daily_rollup` in the same transaction. Values are minimum sell prices (1 star).
 
 use std::io::Write;
 
+use petitlens_domain::pricing::{PriceMode, PricedFish, StarWeights, Valuation, value};
+use petitlens_domain::session::{SessionStep, next_step};
+use petitlens_domain::time::play_time;
 use rusqlite::{OptionalExtension, Transaction, params};
-use tracker_domain::pricing::{PriceMode, PricedFish, StarWeights, Valuation, value};
-use tracker_domain::session::{SessionStep, next_step};
-use tracker_domain::time::play_time;
 
 use crate::{Result, Storage};
 
@@ -316,7 +316,7 @@ impl Storage {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// The filter's catches grouped by species, priced for [`tracker_domain::pricing::value`].
+    /// The filter's catches grouped by species, priced for [`petitlens_domain::pricing::value`].
     pub fn fishing_priced(&self, filter: &FishingFilter) -> Result<Vec<PricedFish>> {
         let (cond, args) = where_clause(filter);
         let sql = format!(
@@ -522,8 +522,8 @@ fn insert_catch(
 mod tests {
     use super::{DEFAULT_ACCOUNT, FishingFilter};
     use crate::Storage;
+    use petitlens_domain::time::day_bounds;
     use std::time::Instant;
-    use tracker_domain::time::day_bounds;
 
     const UTC7: i32 = 7 * 3600;
     const GOLD: i64 = 1;
@@ -667,7 +667,7 @@ mod tests {
 
     #[test]
     fn values_catches_raw_or_as_soup_and_keeps_the_mode() {
-        use tracker_domain::pricing::{PriceMode, SoupLevel, SoupScope};
+        use petitlens_domain::pricing::{PriceMode, SoupLevel, SoupScope};
         let mut s = storage();
         for (id, sec) in [(1, 0), (2, 20), (3, 40), (3, 60)] {
             s.record_catch(DEFAULT_ACCOUNT, id, at(16, 0, sec), UTC7)

@@ -3,9 +3,9 @@
 use std::path::Path;
 use std::time::Instant;
 
-use tracker_domain::catalog::{MatchResult, Matcher};
-use tracker_domain::fishing::LineRead;
-use tracker_domain::toast::{RgbView, cut_lines};
+use petitlens_domain::catalog::{MatchResult, Matcher};
+use petitlens_domain::fishing::LineRead;
+use petitlens_domain::toast::{RgbView, cut_lines};
 
 /// One toast line as read.
 #[derive(Clone, Debug)]
@@ -28,7 +28,7 @@ impl ToastReader {
     /// Loads the OCR model from `tessdata_dir` and matches against `storage`'s catalog.
     pub fn new(
         tessdata_dir: &Path,
-        storage: &tracker_storage::Storage,
+        storage: &petitlens_storage::Storage,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         Ok(Self {
             ocr: sys_ocr::Ocr::new(tessdata_dir, "vie")?,

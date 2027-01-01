@@ -4,7 +4,7 @@
 //! (no image codecs, no training tools, no OpenMP) by `scripts/build-tesseract.ps1`
 //! and linked into the app, so nothing extra ships beside the `.traineddata` model.
 //! The model is loaded once; each call reads one line image already cut out by
-//! `tracker_domain::toast`.
+//! `petitlens_domain::toast`.
 
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::fmt;
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn blank_line_has_low_confidence() {
         // Tesseract invents a few symbols on a uniform image (it read "%£" here), which is
-        // why callers only OCR cells that `tracker_domain::toast::cut_line` found text in.
+        // why callers only OCR cells that `petitlens_domain::toast::cut_line` found text in.
         let mut ocr = Ocr::new(&tessdata(), "vie").unwrap();
         let line = ocr
             .read_line_rgb(&vec![30u8; 200 * 40 * 3], 200, 40)

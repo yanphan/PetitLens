@@ -17,10 +17,10 @@ unused_dependencies = "allow" # temporary: crates are still empty skeletons
 all = { level = "warn", priority = -1 }
 
 [package]
-name = "petit-tracker"
+name = "petitlens"
 version.workspace = true
 edition.workspace = true
-description = "Petit Tracker: passive, vision-based fishing statistics"
+description = "PetitLens: passive, vision-based fishing statistics"
 license.workspace = true
 publish = false
 
@@ -29,7 +29,7 @@ workspace = true
 
 [lib]
 # The `_lib` suffix avoids a name clash with the binary on Windows (rust-lang/cargo#8519).
-name = "petit_tracker_lib"
+name = "petitlens_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -39,10 +39,10 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tracker-app = { path = "crates/tracker-app" }
+petitlens-app = { path = "crates/petitlens-app" }
 
 # The catalog matcher's tests replay thousands of OCR errors; unoptimized they take ~30 s.
-[profile.dev.package.tracker-domain]
+[profile.dev.package.petitlens-domain]
 opt-level = 2
 
 [profile.dev.package.unicode-normalization]
