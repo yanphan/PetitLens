@@ -69,7 +69,7 @@ export default function SettingsPage() {
         <Card>
           <CardTitle right={<Toggle checked={upd.auto} onChange={upd.setAuto} />}>Cập nhật</CardTitle>
           <p className="text-[13px] text-ink2">
-            Đang dùng PetitLens {upd.version || "…"}. Khi bật, app tự kiểm tra bản mới lúc mở và 6 giờ một lần, rồi hỏi bạn trước khi cập nhật.
+            Đang dùng PetitLens {upd.version || "…"}. Khi bật, app kiểm tra bản mới mỗi lần bạn mở cửa sổ này (và 6 giờ một lần nếu để mở), rồi hỏi bạn trước khi cập nhật.
           </p>
           <div className="mt-3 flex items-center gap-3">
             <Button size="md" disabled={upd.state === "checking" || upd.state === "installing"} onClick={() => void upd.check(true)}>
@@ -82,14 +82,14 @@ export default function SettingsPage() {
             </span>
           </div>
         </Card>
+        <Autostart />
         <Card>
           <CardTitle>Game</CardTitle>
           <ul className="flex flex-col gap-2 text-[13px] text-ink2">
             <li>App chỉ nhìn màn hình game, không bấm phím hay chuột thay bạn.</li>
             <li>Nên để game ở chế độ <b className="text-ink">Toàn màn hình</b>. Chế độ Cửa sổ vẫn đếm được cá nhưng không đọc được UID.</li>
             <li>Game bị cửa sổ khác che vẫn đếm được. Game thu nhỏ thì app tạm dừng.</li>
-            <li>Đóng cửa sổ thì app vẫn chạy dưới khay hệ thống (góc phải thanh tác vụ). Muốn thoát hẳn, chuột phải vào biểu tượng ở khay và chọn Thoát.</li>
-            {status?.uid && <li>UID đọc được gần nhất: ···{status.uid.slice(-3)}</li>}
+                        {status?.uid && <li>UID đọc được gần nhất: ···{status.uid.slice(-3)}</li>}
           </ul>
         </Card>
         <Card>
@@ -109,5 +109,32 @@ export default function SettingsPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+function Autostart() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { api.autostartEnabled().then(setOn).catch(() => setOn(false)); }, []);
+  const change = async (next: boolean) => {
+    setError(null);
+    try {
+      await api.autostartSet(next);
+      setOn(next);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+  return (
+    <Card>
+      <CardTitle right={<Toggle checked={!!on} onChange={(v) => void change(v)} />}>Chạy ngầm</CardTitle>
+      <p className="text-[13px] text-ink2">
+        Bật để app tự chạy ngầm khi mở máy, chỉ hiện biểu tượng nhỏ ở khay hệ thống (góc phải thanh tác vụ). Mở game là app tự đếm, không cần mở cửa sổ này.
+      </p>
+      <p className="mt-2 text-[12px] text-muted">
+        Đóng cửa sổ thì app vẫn chạy ở khay. Bấm biểu tượng ở khay để mở lại, chuột phải rồi chọn Thoát để tắt hẳn.
+      </p>
+      {error && <p className="mt-2 text-[12px] text-danger">{error}</p>}
+    </Card>
   );
 }

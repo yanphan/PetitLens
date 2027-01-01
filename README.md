@@ -23,6 +23,7 @@ PetitLens là công cụ do người chơi tự làm, không liên quan và khô
 - **Cách tính tiền**: bán cá sống, hoặc nấu Súp Cá Theo Mùa ở mức ×1,1, ×1,15 hay ×1,2.
 - **Mini Overlay**: khung nhỏ luôn nổi trên game.
 - Vẫn đếm khi đóng cửa sổ (app chạy dưới khay hệ thống) và khi game bị cửa sổ khác che.
+- Tùy chọn chạy ngầm khi mở máy: app chỉ hiện biểu tượng ở khay và tự đếm khi mở game. Đóng cửa sổ thì giao diện được giải phóng khỏi bộ nhớ, app chạy ngầm chỉ tốn khoảng 20 MB RAM.
 
 ## Cài đặt
 
@@ -34,7 +35,7 @@ Yêu cầu: Windows 10 bản 2004 trở lên hoặc Windows 11, 64-bit. Máy ch�
 
 App chạy tốt nhất khi game để chế độ Toàn màn hình (không viền) ở 1920×1080. Các độ phân giải khác được co giãn theo nhưng ít được thử hơn. UID chỉ đọc được ở chế độ Toàn màn hình.
 
-Đóng cửa sổ thì app vẫn chạy dưới khay; muốn thoát hẳn thì chuột phải vào biểu tượng ở khay và chọn Thoát.
+Đóng cửa sổ thì app vẫn chạy dưới khay; muốn thoát hẳn thì chuột phải vào biểu tượng ở khay và chọn Thoát. Muốn app tự chạy ngầm mỗi lần mở máy thì bật **Chạy ngầm** trong Cài đặt.
 
 ## Cập nhật
 

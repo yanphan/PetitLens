@@ -17,8 +17,9 @@ use tauri::path::BaseDirectory;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl,
-    WebviewWindowBuilder, WindowEvent, Wry,
+    WebviewWindowBuilder, Wry,
 };
+use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 struct App {
@@ -614,12 +615,53 @@ fn on_live(handle: &AppHandle, event: LiveEvent) {
     }
 }
 
+/// Argument the Windows startup entry passes, so the app starts in the tray only.
+const HIDDEN_ARG: &str = "--hidden";
+
+/// Shows the main window, creating it first when it is closed. Closing the
+/// window destroys its WebView, so the tray app keeps only the Rust side in memory.
 fn show_main(handle: &AppHandle) {
-    if let Some(window) = handle.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
+    let window = match handle.get_webview_window("main") {
+        Some(window) => window,
+        None => {
+            let Some(config) = handle
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+            else {
+                return;
+            };
+            match WebviewWindowBuilder::from_config(handle, config).and_then(|b| b.build()) {
+                Ok(window) => window,
+                Err(e) => {
+                    eprintln!("could not open the main window: {e}");
+                    return;
+                }
+            }
+        }
+    };
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+}
+
+/// Whether the app starts with Windows, in the tray.
+#[tauri::command]
+fn autostart_enabled(handle: AppHandle) -> CmdResult<bool> {
+    handle.autolaunch().is_enabled().map_err(err)
+}
+
+#[tauri::command]
+fn autostart_set(handle: AppHandle, enabled: bool) -> CmdResult<()> {
+    let launcher = handle.autolaunch();
+    let result = if enabled {
+        launcher.enable()
+    } else {
+        launcher.disable()
+    };
+    result.map_err(|e| format!("không đổi được cài đặt khởi động cùng Windows ({e})"))
 }
 
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
@@ -688,6 +730,16 @@ fn move_old_data() {
 pub fn run() {
     move_old_data();
     tauri::Builder::default()
+        // Must come first: a second launch only brings the running app forward.
+        .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| {
+            show_main(handle);
+        }))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .app_name("PetitLens")
+                .arg(HIDDEN_ARG)
+                .build(),
+        )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(PendingUpdate::default())
         .setup(|app| {
@@ -752,16 +804,10 @@ pub fn run() {
             );
             *app.state::<App>()._live.lock().expect("live lock") = Some(live);
             setup_tray(app)?;
-            Ok(())
-        })
-        .on_window_event(|window, event| {
-            // Closing hides the window; counting goes on from the tray.
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.label() == "main"
-            {
-                api.prevent_close();
-                let _ = window.hide();
+            if !std::env::args().any(|a| a == HIDDEN_ARG) {
+                show_main(app.handle());
             }
+            Ok(())
         })
         .register_uri_scheme_protocol("petimg", |ctx, request| {
             serve_image(ctx.app_handle(), request.uri().path())
@@ -774,6 +820,8 @@ pub fn run() {
             update_check,
             update_install,
             images_status,
+            autostart_enabled,
+            autostart_set,
             images_download,
             overlay_visible,
             overlay_set,
@@ -793,6 +841,14 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|handle, event| {
+            // Closing the last window keeps the app in the tray; only Thoát
+            // (which exits with a code) ends it.
+            if let tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } = &event
+            {
+                api.prevent_exit();
+            }
             if let tauri::RunEvent::Exit = event {
                 // Stop the live loop before the process ends.
                 if let Some(live) = handle

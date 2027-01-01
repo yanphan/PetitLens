@@ -38,6 +38,8 @@ export const api = {
   deleteManual: (id: number) => call<boolean>("delete_manual", { id }),
   deleteAllFishing: () => call<void>("delete_all_fishing"),
   updateCheck: () => call<UpdateInfo | null>("update_check"),
+  autostartEnabled: () => call<boolean>("autostart_enabled"),
+  autostartSet: (enabled: boolean) => call<void>("autostart_set", { enabled }),
   updateInstall: () => call<void>("update_install"),
 };
 
