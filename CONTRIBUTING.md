@@ -60,8 +60,9 @@ Hình cá không nằm trong repo hay bộ cài. App tải gói hình về một
 ## Phát hành bản mới
 
 1. Tăng `version` trong `src-tauri/tauri.conf.json` và `package.json`.
-2. Trên GitHub, vào **Actions > Release > Run workflow**, ghi các thay đổi vào ô ghi chú rồi chạy. Workflow build và ký bộ cài, tạo chứng thực nguồn gốc build và đăng một bản nháp Release kèm `latest.json`.
-3. Xem lại bản nháp rồi bấm **Publish**. Từ lúc đó các máy đã cài mới thấy bản cập nhật.
+2. Thêm mục `## <phiên bản>` vào đầu `CHANGELOG.md`, liệt kê các thay đổi. Mục này thành phần "Có gì mới" trên trang Release và trong hộp thoại cập nhật của app.
+3. Trên GitHub, vào **Actions > Release > Run workflow** rồi chạy. Workflow build và ký bộ cài, tạo chứng thực nguồn gốc build và đăng một bản nháp Release kèm `latest.json`.
+4. Xem lại bản nháp rồi bấm **Publish**. Từ lúc đó các máy đã cài mới thấy bản cập nhật.
 
 Workflow cần hai secret: `TAURI_SIGNING_PRIVATE_KEY` (nội dung file khóa tạo bằng `pnpm tauri signer generate`) và `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 

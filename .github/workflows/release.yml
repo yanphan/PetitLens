@@ -6,16 +6,14 @@ name: Release
 # with latest.json for the in-app updater. Installed apps see the new version only
 # after the draft is published on GitHub.
 #
+# Release notes come from the "## <version>" section of CHANGELOG.md; the run
+# stops if that section is missing.
+#
 # Secrets: TAURI_SIGNING_PRIVATE_KEY (contents of the key file from
 # `pnpm tauri signer generate`) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 
 on:
   workflow_dispatch:
-    inputs:
-      notes:
-        description: "Thay đổi trong bản này (hiện trong hộp thoại cập nhật và trang Release)"
-        required: false
-        default: ""
 
 permissions:
   contents: write      # create the tag and the draft release
@@ -35,12 +33,25 @@ jobs:
       - name: Read version
         id: version
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           $p = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ($v -ne $p) { throw "tauri.conf.json has $v but package.json has $p" }
           git fetch --tags --quiet
           if (git tag --list "v$v") { throw "Tag v$v already exists: raise the version first" }
+          gh release view "v$v" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) { throw "A release v$v already exists (maybe a draft): delete it on GitHub first" }
+          $global:LASTEXITCODE = 0
+          # The "## <version>" section of CHANGELOG.md, up to the next "## ".
+          $lines = Get-Content CHANGELOG.md -Encoding utf8
+          $start = [array]::IndexOf($lines, "## $v")
+          if ($start -lt 0) { throw "CHANGELOG.md has no '## $v' section" }
+          $rest = $lines[($start + 1)..($lines.Count - 1)]
+          $end = ($rest | Select-String -Pattern '^## ' | Select-Object -First 1).LineNumber
+          $section = if ($end) { $rest[0..($end - 2)] } else { $rest }
+          ($section -join "`n").Trim() | Out-File -Encoding utf8 changes.md
           "version=$v" >> $env:GITHUB_OUTPUT
 
       - uses: dtolnay/rust-toolchain@stable
@@ -87,8 +98,6 @@ jobs:
       - name: Collect files
         id: files
         shell: pwsh
-        env:
-          NOTES: ${{ inputs.notes }}
         run: |
           $v = "${{ steps.version.outputs.version }}"
           $exe = "src-tauri/target/release/bundle/nsis/PetitLens_${v}_x64-setup.exe"
@@ -101,7 +110,8 @@ jobs:
           $sig = Get-Content "$exe.sig" -Raw
           $latest = [ordered]@{
             version = $v
-            notes = $env:NOTES
+            # Plain text for the in-app dialog.
+            notes = ((Get-Content changes.md -Raw -Encoding utf8) -replace '\*\*', '').Trim()
             pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
             platforms = [ordered]@{
               "windows-x86_64" = [ordered]@{
@@ -122,21 +132,43 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ inputs.notes }}
         run: |
           $v = "${{ steps.version.outputs.version }}"
-          $changes = if ($env:NOTES) { "$($env:NOTES)`n`n" } else { "" }
-          $notes = $changes + @"
-          Bộ cài cho Windows 10/11 64-bit. Chạy ``PetitLens_${v}_x64-setup.exe``; nếu Windows hiện "Windows đã bảo vệ máy tính của bạn" thì bấm **Thông tin thêm** rồi **Vẫn chạy**.
+          $repo = "${{ github.repository }}"
+          $sha = "${{ github.sha }}"
+          $short = $sha.Substring(0, 7)
+          $changes = (Get-Content changes.md -Raw -Encoding utf8).Trim()
+          $notes = @"
+          ## Có gì mới
 
-          Bộ cài được GitHub Actions build từ commit ${{ github.sha }}. Kiểm tra:
+          $changes
+
+          ## Cài đặt
+
+          1. Tải **PetitLens_${v}_x64-setup.exe** ở mục **Assets** bên dưới rồi chạy. Không cần quyền quản trị.
+          2. Nếu Windows hiện "Windows đã bảo vệ máy tính của bạn", bấm **Thông tin thêm** rồi **Vẫn chạy**. Cảnh báo này hiện vì bộ cài chưa có chữ ký số.
+          3. Mở Petit Planet và câu cá như bình thường, app tự đếm.
+
+          Đã cài bản trước thì app tự báo cập nhật, hoặc chạy bộ cài mới đè lên. Dữ liệu câu cá được giữ nguyên.
+
+          **Yêu cầu:** Windows 10 (bản 2004 trở lên) hoặc Windows 11, 64-bit. Nên để game ở chế độ Toàn màn hình 1920×1080.
+
+          ## Kiểm tra bộ cài
+
+          Bộ cài được GitHub Actions build từ commit [``$short``](https://github.com/$repo/commit/$sha).
+
           - Mã SHA-256 nằm trong ``SHA256SUMS.txt``.
-          - Nguồn gốc build: ``gh attestation verify PetitLens_${v}_x64-setup.exe --repo ${{ github.repository }}``
+          - Xác minh nguồn gốc build bằng [GitHub CLI](https://cli.github.com):
+            ``````
+            gh attestation verify PetitLens_${v}_x64-setup.exe --repo $repo
+            ``````
+
+          Các file ``latest.json`` và ``.sig`` dành cho chức năng tự cập nhật của app, không cần tải.
           "@
           $notes | Out-File -Encoding utf8 release-notes.md
           $files = (Get-ChildItem dist-release).FullName
           gh release create "v$v" @files `
             --draft `
-            --target "${{ github.sha }}" `
+            --target "$sha" `
             --title "PetitLens $v" `
             --notes-file release-notes.md
