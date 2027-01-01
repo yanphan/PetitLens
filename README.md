@@ -90,3 +90,9 @@ Item icons are not in Git or in the installer. `build-asset-pack.mjs` packs the 
 
 - Code, comments, logs, commit messages, branch and tag names are in English; UI text is Vietnamese.
 - Only `src/services/ipc.ts` talks to Tauri; the rest of the UI imports from it.
+
+## License
+
+The source code is licensed under the [GNU General Public License v3.0 or later](LICENSE). You may use, change and share it; if you distribute a changed version, you must publish its source under the same license.
+
+The license covers the code in this repository only. Game names, item facts and item images belong to the makers of Petit Planet and are not licensed here. The bundled Vietnamese Tesseract model keeps its own Apache 2.0 license (see `src-tauri/resources/tessdata/`).

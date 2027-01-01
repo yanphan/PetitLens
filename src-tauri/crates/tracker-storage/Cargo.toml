@@ -2,6 +2,7 @@
 name = "tracker-storage"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 description = "Storage: SQLite WAL, migrations, queries, CSV/JSON export."
 

@@ -2,6 +2,7 @@
 name = "sys-capture"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 description = "System layer: per-monitor WGC capture, GPU ROI cropping, HDR tone mapping, foreground check."
 

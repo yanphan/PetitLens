@@ -2,6 +2,7 @@
 name = "tracker-app"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 description = "Orchestration: Sleep/Watch/Burst loop, layer wiring, reminder scheduling."
 

@@ -2,6 +2,7 @@
 name = "sys-ocr"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 description = "System layer: loads det.onnx and rec.onnx via ort, runs OCR on ROIs."
 
