@@ -4,14 +4,11 @@
 // (a browser, a hotlink, a crawler) get 404. This keeps casual downloads out; someone who reads
 // the app's traffic can still send the header, so treat it as a fence, not a lock.
 //
-// Setup (Cloudflare dashboard):
-//   1. R2 > Create bucket, e.g. `petitlens-assets`. Leave public access off.
-//      Upload dist-assets/images-v<N>.zip to it (object key `images-v<N>.zip`).
-//   2. Workers & Pages > Create Worker, paste this file, deploy.
-//   3. Worker > Settings > Bindings > add R2 bucket binding named `ASSETS` to that bucket.
-//   4. Pin the URL in the app:
-//        node scripts/build-asset-pack.mjs --url https://<worker>.<account>.workers.dev/images-v1.zip
-//      then rebuild the app.
+// Deployed with scripts/wrangler.toml (bucket `petitlens-assets`, binding `ASSETS`):
+//   npx wrangler r2 object put petitlens-assets/images-v<N>.zip --file dist-assets/images-v<N>.zip --remote
+//   npx wrangler deploy --config scripts/wrangler.toml
+// Then pin the URL and rebuild the app:
+//   node scripts/build-asset-pack.mjs --url https://petitlens-assets.petitlens.workers.dev/images-v<N>.zip
 
 const CLIENT = /^petitlens\/\d+\.\d+\.\d+/;
 const PACK = /^images-v\d+\.zip$/;
