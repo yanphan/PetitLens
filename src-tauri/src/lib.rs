@@ -19,6 +19,7 @@ use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl,
     WebviewWindowBuilder, WindowEvent, Wry,
 };
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 struct App {
     storage: Arc<Mutex<Storage>>,
@@ -197,6 +198,82 @@ fn images_status(app: State<'_, App>) -> ImagesDto {
 #[tauri::command]
 fn images_download(handle: AppHandle) {
     start_image_download(&handle);
+}
+
+/// The update found by the last check, kept until it is installed.
+#[derive(Default)]
+struct PendingUpdate(Mutex<Option<Update>>);
+
+/// A newer version on GitHub Releases, as the UI shows it.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateDto {
+    version: String,
+    current: String,
+    notes: Option<String>,
+    /// Publication date as YYYY-MM-DD.
+    date: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+struct UpdateProgress {
+    done: u64,
+    total: Option<u64>,
+}
+
+/// Asks the update endpoint for a newer version. `None` when this is the latest.
+#[tauri::command]
+async fn update_check(
+    handle: AppHandle,
+    pending: State<'_, PendingUpdate>,
+) -> CmdResult<Option<UpdateDto>> {
+    let found = handle.updater().map_err(err)?.check().await.map_err(err)?;
+    let dto = found.as_ref().map(|u| UpdateDto {
+        version: u.version.clone(),
+        current: u.current_version.clone(),
+        notes: u.body.clone().filter(|b| !b.trim().is_empty()),
+        date: u
+            .date
+            .map(|d| format!("{:04}-{:02}-{:02}", d.year(), u8::from(d.month()), d.day())),
+    });
+    *pending.0.lock().expect("update lock") = found;
+    Ok(dto)
+}
+
+/// Downloads the update found by `update_check`, checks its signature and runs the
+/// installer, which closes the app and opens the new version.
+#[tauri::command]
+async fn update_install(handle: AppHandle, pending: State<'_, PendingUpdate>) -> CmdResult<()> {
+    let update = pending
+        .0
+        .lock()
+        .expect("update lock")
+        .take()
+        .ok_or_else(|| "Chưa có bản cập nhật, hãy kiểm tra lại.".to_string())?;
+    let mut done = 0u64;
+    let mut shown = u64::MAX;
+    let result = update
+        .download_and_install(
+            |chunk, total| {
+                done += chunk as u64;
+                // One event per percent (or per 64 KiB when the size is unknown).
+                let step = total
+                    .and_then(|t| (done * 100).checked_div(t))
+                    .unwrap_or(done >> 16);
+                if step != shown {
+                    shown = step;
+                    let _ = handle.emit("update://progress", UpdateProgress { done, total });
+                }
+            },
+            || {},
+        )
+        .await;
+    if let Err(e) = result {
+        // Keep the update so that "Thử lại" works without a new check.
+        *pending.0.lock().expect("update lock") = Some(update);
+        return Err(err(e));
+    }
+    Ok(())
 }
 
 fn set_images(handle: &AppHandle, f: impl FnOnce(&mut ImagesDto)) {
@@ -577,6 +654,8 @@ fn move_old_data() {
 pub fn run() {
     move_old_data();
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(PendingUpdate::default())
         .setup(|app| {
             let data_dir = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -654,6 +733,8 @@ pub fn run() {
             serve_image(ctx.app_handle(), request.uri().path())
         })
         .invoke_handler(tauri::generate_handler![
+            update_check,
+            update_install,
             images_status,
             images_download,
             overlay_visible,

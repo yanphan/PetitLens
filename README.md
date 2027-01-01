@@ -9,7 +9,9 @@
 - Chỉ đọc hình của cửa sổ `PetitPlanet.exe` qua Windows Graphics Capture. Các cửa sổ khác và phần còn lại của màn hình không bị chụp.
 - Không gửi phím hay thao tác chuột vào game, không đọc hay sửa bộ nhớ và file của game.
 - Dữ liệu chỉ nằm trên máy, trong `%LOCALAPPDATA%\com.petitlens.app\` (SQLite).
-- Chỉ kết nối mạng một lần, để tải gói hình cá sau khi cài (xem [Dữ liệu vật phẩm](#dữ-liệu-vật-phẩm)).
+- Chỉ kết nối mạng cho hai việc:
+  - tải gói hình cá một lần sau khi cài (xem [Dữ liệu vật phẩm](#dữ-liệu-vật-phẩm));
+  - hỏi GitHub có bản mới không, lúc mở app và 6 giờ một lần. Tắt được trong Cài đặt.
 
 PetitLens là công cụ do người chơi tự làm, không liên quan và không được nhà phát hành Petit Planet bảo trợ. Tên, dữ liệu và hình ảnh trong game thuộc về chủ sở hữu của chúng.
 
@@ -32,7 +34,21 @@ Yêu cầu: Windows 10 bản 2004 trở lên hoặc Windows 11, 64-bit. Máy ch�
 
 App chạy tốt nhất khi game để chế độ Toàn màn hình (không viền) ở 1920×1080. Các độ phân giải khác được co giãn theo nhưng ít được thử hơn. UID chỉ đọc được ở chế độ Toàn màn hình.
 
-Đóng cửa sổ thì app vẫn chạy dưới khay; muốn thoát hẳn thì chuột phải vào biểu tượng ở khay và chọn Thoát. Cài bản mới đè lên bản cũ thì dữ liệu vẫn giữ nguyên.
+Đóng cửa sổ thì app vẫn chạy dưới khay; muốn thoát hẳn thì chuột phải vào biểu tượng ở khay và chọn Thoát.
+
+## Cập nhật
+
+Khi có bản mới, app hiện thông báo "Có bản mới" kèm danh sách thay đổi. Bấm **Cập nhật** thì app tải bộ cài mới, kiểm tra chữ ký, cài đè lên bản hiện tại rồi tự mở lại; bấm **Để sau** thì không có gì thay đổi. Dữ liệu câu cá vẫn giữ nguyên. Trong Cài đặt có nút **Kiểm tra cập nhật** và tùy chọn tắt tự kiểm tra.
+
+App chỉ nhận bản cập nhật được ký bằng khóa của dự án và không nhận bản cũ hơn bản đang dùng.
+
+Phát hành bản mới (dành cho người duy trì dự án):
+
+1. Tăng `version` trong `src-tauri/tauri.conf.json` và `package.json`.
+2. Trên GitHub, vào **Actions > Release > Run workflow**, ghi các thay đổi vào ô ghi chú rồi chạy. Workflow build và ký bộ cài, tạo chứng thực nguồn gốc build và đăng một bản nháp Release kèm `latest.json`.
+3. Xem lại bản nháp rồi bấm **Publish**. Từ lúc đó các máy đã cài mới thấy bản cập nhật.
+
+Workflow cần hai secret: `TAURI_SIGNING_PRIVATE_KEY` (nội dung file khóa tạo bằng `pnpm tauri signer generate`) và `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Build từ mã nguồn
 

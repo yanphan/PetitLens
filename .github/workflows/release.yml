@@ -1,12 +1,21 @@
 name: Release
 
 # Runs only when started by hand: Actions > Release > Run workflow.
-# Builds the installer from the chosen branch, attests where it was built, and
-# creates a draft release v<version> (version from src-tauri/tauri.conf.json).
-# Nothing is public until the draft is published on GitHub.
+# Builds and signs the installer from the chosen branch, attests where it was built,
+# and creates a draft release v<version> (version from src-tauri/tauri.conf.json)
+# with latest.json for the in-app updater. Installed apps see the new version only
+# after the draft is published on GitHub.
+#
+# Secrets: TAURI_SIGNING_PRIVATE_KEY (contents of the key file from
+# `pnpm tauri signer generate`) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
 
 on:
   workflow_dispatch:
+    inputs:
+      notes:
+        description: "Thay đổi trong bản này (hiện trong hộp thoại cập nhật và trang Release)"
+        required: false
+        default: ""
 
 permissions:
   contents: write      # create the tag and the draft release
@@ -65,12 +74,21 @@ jobs:
       - name: test
         run: cargo test --manifest-path src-tauri/Cargo.toml --workspace
 
-      - name: Build installer
-        run: pnpm tauri build
+      - name: Build and sign installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: pwsh
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "Secret TAURI_SIGNING_PRIVATE_KEY is not set" }
+          '{"bundle":{"createUpdaterArtifacts":true}}' | Out-File -Encoding ascii updater.conf.json
+          pnpm tauri build --config updater.conf.json
 
       - name: Collect files
         id: files
         shell: pwsh
+        env:
+          NOTES: ${{ inputs.notes }}
         run: |
           $v = "${{ steps.version.outputs.version }}"
           $exe = "src-tauri/target/release/bundle/nsis/PetitLens_${v}_x64-setup.exe"
@@ -80,6 +98,19 @@ jobs:
           $name = Split-Path $exe -Leaf
           $hash = (Get-FileHash "dist-release/$name" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name" | Out-File -Encoding ascii dist-release/SHA256SUMS.txt
+          $sig = Get-Content "$exe.sig" -Raw
+          $latest = [ordered]@{
+            version = $v
+            notes = $env:NOTES
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $sig.Trim()
+                url = "https://github.com/${{ github.repository }}/releases/download/v$v/$name"
+              }
+            }
+          }
+          $latest | ConvertTo-Json -Depth 5 | Out-File -Encoding utf8 dist-release/latest.json
           "installer=dist-release/$name" >> $env:GITHUB_OUTPUT
 
       - name: Attest build provenance
@@ -91,9 +122,11 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
         run: |
           $v = "${{ steps.version.outputs.version }}"
-          $notes = @"
+          $changes = if ($env:NOTES) { "$($env:NOTES)`n`n" } else { "" }
+          $notes = $changes + @"
           Bộ cài cho Windows 10/11 64-bit. Chạy ``PetitLens_${v}_x64-setup.exe``; nếu Windows hiện "Windows đã bảo vệ máy tính của bạn" thì bấm **Thông tin thêm** rồi **Vẫn chạy**.
 
           Bộ cài được GitHub Actions build từ commit ${{ github.sha }}. Kiểm tra:
@@ -101,7 +134,8 @@ jobs:
           - Nguồn gốc build: ``gh attestation verify PetitLens_${v}_x64-setup.exe --repo ${{ github.repository }}``
           "@
           $notes | Out-File -Encoding utf8 release-notes.md
-          gh release create "v$v" dist-release/* `
+          $files = (Get-ChildItem dist-release).FullName
+          gh release create "v$v" @files `
             --draft `
             --target "${{ github.sha }}" `
             --title "PetitLens $v" `

@@ -1,9 +1,11 @@
 // The only module allowed to call Tauri invoke/listen. The rest of the UI imports from here.
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type {
   AutoSession, CatchEvent, Images, Manual, ManualDetail, StatsQuery, StatsView, Status, TodayView,
+  UpdateInfo, UpdateProgress,
 } from "./types";
 
 export function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -30,6 +32,9 @@ export const api = {
   overlayVisible: () => call<boolean>("overlay_visible"),
   overlaySet: (visible: boolean) => call<void>("overlay_set", { visible }),
   overlayCollapse: (collapsed: boolean) => call<void>("overlay_collapse", { collapsed }),
+  appVersion: () => getVersion(),
+  updateCheck: () => call<UpdateInfo | null>("update_check"),
+  updateInstall: () => call<void>("update_install"),
 };
 
 /** URL of a file in the installed image pack, e.g. `images/fish/41006.webp`. */
@@ -45,6 +50,7 @@ export const events = {
   dataChanged: (handler: () => void) => on<null>("data://changed", handler),
   images: (handler: (i: Images) => void) => on<Images>("images://status", handler),
   overlayVisible: (handler: (visible: boolean) => void) => on<boolean>("overlay://visible", handler),
+  updateProgress: (handler: (p: UpdateProgress) => void) => on<UpdateProgress>("update://progress", handler),
 };
 
 export const appWindow = {

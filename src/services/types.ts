@@ -62,6 +62,17 @@ export interface Status {
 
 export interface CatchEvent { id: number; itemId: number; name: string; quality: Quality; at: number; foreground: boolean }
 
+/** A newer version on GitHub Releases. */
+export interface UpdateInfo {
+  version: string;
+  current: string;
+  notes: string | null;
+  /** YYYY-MM-DD */
+  date: string | null;
+}
+
+export interface UpdateProgress { done: number; total: number | null }
+
 export interface Images {
   state: "missing" | "downloading" | "ready" | "error" | "unavailable";
   stage: "download" | "verify" | "extract" | null;

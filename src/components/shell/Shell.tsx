@@ -5,6 +5,7 @@ import { useApp, type Tab } from "../../stores/app";
 import { duration } from "../../lib/format";
 import type { Status } from "../../services/types";
 import { Button, Pill, cx } from "../ui/kit";
+import { UpdateChip } from "../../features/update/Update";
 import {
   IconChart, IconChevronsLeft, IconChevronsRight, IconClose, IconFlag, IconGear, IconMax, IconMin, IconSun, Logo,
 } from "../ui/icons";
@@ -102,6 +103,7 @@ export function PageHeader({ title }: { title: string }) {
       <h1 className="text-[26px] font-extrabold tracking-tight">{title}</h1>
       <Pill tone={info.tone} dot>{info.text}</Pill>
       <div className="flex-1" />
+      <UpdateChip />
       {m && (
         <button onClick={() => setTab("sessions", m.id)}
           className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-medium shadow-card ring-1 ring-line/70 hover:ring-brand">

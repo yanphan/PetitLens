@@ -55,5 +55,17 @@
     },
     "shortDescription": "Đếm cá và thống kê câu cá cho Petit Planet",
     "publisher": "PetitLens"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU4MTI0RUM5ODdDNjI4QUIKUldTcktNYUh5VTRTV0JyaW9Mc25YaFZ0b0pNdXBsLzRSaDNIT2lkeCtacVBYWHVTcWRERXZ2aDAK",
+      "endpoints": [
+        "https://github.com/yanphan/PetitLens/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

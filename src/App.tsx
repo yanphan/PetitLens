@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { startLive, useApp } from "./stores/app";
+import { startUpdates } from "./stores/update";
+import { UpdateDialog } from "./features/update/Update";
 import { ImagesStrip, Nav, PageHeader, TitleBar, Toasts } from "./components/shell/Shell";
 import { Dialogs } from "./features/sessions/dialogs";
 import TodayPage from "./features/dashboard/TodayPage";
@@ -11,7 +13,7 @@ const TITLES = { today: "Hôm nay", stats: "Thống kê", sessions: "Lượt câ
 
 export default function App() {
   const tab = useApp((s) => s.tab);
-  useEffect(() => void startLive(), []);
+  useEffect(() => { void startLive(); void startUpdates(); }, []);
   return (
     <div className="flex h-full flex-col">
       <TitleBar />
@@ -29,6 +31,7 @@ export default function App() {
         </main>
       </div>
       <Dialogs />
+      <UpdateDialog />
       <Toasts />
     </div>
   );

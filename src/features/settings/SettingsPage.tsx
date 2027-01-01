@@ -5,9 +5,11 @@ import { modeString, parseMode, type ModeParts } from "../../lib/format";
 import { Button, Card, CardTitle, Pill, Segmented, Toggle } from "../../components/ui/kit";
 import { OPACITY_KEY, readOpacity } from "../overlay/Overlay";
 import { PriceModePicker } from "../sessions/dialogs";
+import { useUpdate } from "../../stores/update";
 
 export default function SettingsPage() {
   const { theme, setTheme, bump, toast, status, overlay, images } = useApp();
+  const upd = useUpdate();
   const [opacity, setOpacity] = useState(readOpacity);
   const [mode, setMode] = useState<ModeParts | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -62,6 +64,23 @@ export default function SettingsPage() {
             <Button className="mt-3" size="md" onClick={() => void api.imagesDownload()}>Tải hình cá</Button>
           )}
           {images?.state === "unavailable" && <p className="mt-2 text-[12px] text-muted">Bản này chưa có địa chỉ tải gói hình.</p>}
+        </Card>
+        <Card>
+          <CardTitle right={<Toggle checked={upd.auto} onChange={upd.setAuto} />}>Cập nhật</CardTitle>
+          <p className="text-[13px] text-ink2">
+            Đang dùng PetitLens {upd.version || "…"}. Khi bật, app hỏi GitHub có bản mới không lúc mở app và 6 giờ một lần.
+            Có bản mới thì app hỏi bạn trước khi cập nhật.
+          </p>
+          <div className="mt-3 flex items-center gap-3">
+            <Button size="md" disabled={upd.state === "checking" || upd.state === "installing"} onClick={() => void upd.check(true)}>
+              {upd.state === "checking" ? "Đang kiểm tra…" : "Kiểm tra cập nhật"}
+            </Button>
+            <span className="text-[12px] text-ink2">
+              {upd.state === "none" && "Bạn đang dùng bản mới nhất."}
+              {upd.state === "available" && upd.info && `Có bản ${upd.info.version}.`}
+              {upd.state === "error" && `Chưa kiểm tra được: ${upd.error ?? "lỗi không rõ"}`}
+            </span>
+          </div>
         </Card>
         <Card>
           <CardTitle>Game</CardTitle>

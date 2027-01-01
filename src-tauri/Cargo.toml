@@ -40,6 +40,7 @@ tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 petitlens-app = { path = "crates/petitlens-app" }
+tauri-plugin-updater = "2"
 
 # The catalog matcher's tests replay thousands of OCR errors; unoptimized they take ~30 s.
 [profile.dev.package.petitlens-domain]
