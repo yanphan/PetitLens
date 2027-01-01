@@ -1,0 +1,108 @@
+name: Release
+
+# Runs only when started by hand: Actions > Release > Run workflow.
+# Builds the installer from the chosen branch, attests where it was built, and
+# creates a draft release v<version> (version from src-tauri/tauri.conf.json).
+# Nothing is public until the draft is published on GitHub.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write      # create the tag and the draft release
+  id-token: write      # sign the build provenance
+  attestations: write  # store the build provenance
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $p = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($v -ne $p) { throw "tauri.conf.json has $v but package.json has $p" }
+          git fetch --tags --quiet
+          if (git tag --list "v$v") { throw "Tag v$v already exists: raise the version first" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/cache@v4
+        id: tesseract-cache
+        with:
+          path: src-tauri/vendor/tesseract
+          key: tesseract-${{ runner.os }}-${{ hashFiles('scripts/build-tesseract.ps1') }}
+
+      - name: Build Tesseract
+        if: steps.tesseract-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./scripts/build-tesseract.ps1
+
+      - name: test
+        run: cargo test --manifest-path src-tauri/Cargo.toml --workspace
+
+      - name: Build installer
+        run: pnpm tauri build
+
+      - name: Collect files
+        id: files
+        shell: pwsh
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          $exe = "src-tauri/target/release/bundle/nsis/PetitLens_${v}_x64-setup.exe"
+          if (-not (Test-Path $exe)) { throw "Installer not found: $exe" }
+          New-Item -ItemType Directory -Force dist-release | Out-Null
+          Copy-Item $exe dist-release/
+          $name = Split-Path $exe -Leaf
+          $hash = (Get-FileHash "dist-release/$name" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Out-File -Encoding ascii dist-release/SHA256SUMS.txt
+          "installer=dist-release/$name" >> $env:GITHUB_OUTPUT
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.files.outputs.installer }}
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          $notes = @"
+          Bộ cài cho Windows 10/11 64-bit. Chạy ``PetitLens_${v}_x64-setup.exe``; nếu Windows hiện "Windows đã bảo vệ máy tính của bạn" thì bấm **Thông tin thêm** rồi **Vẫn chạy**.
+
+          Bộ cài được GitHub Actions build từ commit ${{ github.sha }}. Kiểm tra:
+          - Mã SHA-256 nằm trong ``SHA256SUMS.txt``.
+          - Nguồn gốc build: ``gh attestation verify PetitLens_${v}_x64-setup.exe --repo ${{ github.repository }}``
+          "@
+          $notes | Out-File -Encoding utf8 release-notes.md
+          gh release create "v$v" dist-release/* `
+            --draft `
+            --target "${{ github.sha }}" `
+            --title "PetitLens $v" `
+            --notes-file release-notes.md
