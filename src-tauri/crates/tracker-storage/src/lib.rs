@@ -5,6 +5,17 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
+use tracker_domain::catalog::CatalogEntry;
+
+mod fishing;
+mod manual;
+
+pub use fishing::FISHING_PRICE_MODE_KEY;
+pub use fishing::{
+    CatchRecord, CatchRow, DEFAULT_ACCOUNT, DayRow, FishingFilter, FishingSummary, SessionRow,
+    SpeciesRow,
+};
+pub use manual::{EndReason, ManualSession};
 
 /// `app_settings` key holding the version of the catalog last loaded into `items`.
 pub const CATALOG_VERSION_KEY: &str = "catalog_version";
@@ -29,12 +40,72 @@ const MIGRATIONS: &[&str] = &[
         key        TEXT PRIMARY KEY,
         value_json TEXT NOT NULL
     );",
+    // 2: base sell price (1 star for fish). Filled by the next catalog sync, since the
+    // catalog version changed along with this column.
+    "ALTER TABLE items ADD COLUMN price INTEGER;",
+    // 3: accounts, sessions, the event log and its daily rollup (plan section 6).
+    // `item_events.day_key` and `cycle_hour` are the play day and hour since 06:00 at
+    // capture time, kept so day and hour totals need no time-zone math in SQL.
+    "CREATE TABLE accounts (
+        account_key  TEXT PRIMARY KEY,
+        uid          TEXT,
+        display_name TEXT,
+        created_at   INTEGER NOT NULL
+    );
+    CREATE TABLE sessions (
+        id          INTEGER PRIMARY KEY,
+        account_key TEXT NOT NULL REFERENCES accounts(account_key),
+        kind        TEXT NOT NULL,
+        day_key     TEXT NOT NULL,
+        started_at  INTEGER NOT NULL,
+        ended_at    INTEGER NOT NULL,
+        active_secs INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX sessions_latest ON sessions(account_key, kind, ended_at);
+    CREATE TABLE item_events (
+        id          INTEGER PRIMARY KEY,
+        session_id  INTEGER NOT NULL REFERENCES sessions(id),
+        item_id     INTEGER NOT NULL REFERENCES items(id),
+        qty         INTEGER NOT NULL,
+        source      TEXT NOT NULL,
+        is_radiant  INTEGER,
+        is_new      INTEGER,
+        captured_at INTEGER NOT NULL,
+        day_key     TEXT NOT NULL,
+        cycle_hour  INTEGER NOT NULL
+    );
+    CREATE INDEX item_events_session ON item_events(session_id);
+    CREATE INDEX item_events_time ON item_events(captured_at);
+    CREATE TABLE daily_rollup (
+        account_key TEXT NOT NULL,
+        day_key     TEXT NOT NULL,
+        item_id     INTEGER NOT NULL,
+        qty         INTEGER NOT NULL,
+        PRIMARY KEY (account_key, day_key, item_id)
+    ) WITHOUT ROWID;",
+    // 4: sessions the user opens and closes, for counting a job (or a day) by hand.
+    "CREATE TABLE manual_sessions (
+        id          INTEGER PRIMARY KEY,
+        account_key TEXT NOT NULL REFERENCES accounts(account_key),
+        label       TEXT,
+        day_key     TEXT NOT NULL,
+        started_at  INTEGER NOT NULL,
+        ends_by     INTEGER NOT NULL,
+        ended_at    INTEGER,
+        end_reason  TEXT
+    );
+    CREATE INDEX manual_sessions_latest ON manual_sessions(account_key, started_at);",
+    // 5: whether Súp Cá Theo Mùa accepts the fish. Forgetting the loaded catalog version
+    // makes the next sync fill it.
+    "ALTER TABLE items ADD COLUMN fish_soup INTEGER;
+    DELETE FROM app_settings WHERE key = 'catalog_version';",
 ];
 
 #[derive(Debug)]
 pub enum Error {
     Sqlite(rusqlite::Error),
     Catalog(serde_json::Error),
+    Io(std::io::Error),
 }
 
 impl fmt::Display for Error {
@@ -42,6 +113,7 @@ impl fmt::Display for Error {
         match self {
             Error::Sqlite(e) => write!(f, "sqlite: {e}"),
             Error::Catalog(e) => write!(f, "catalog: {e}"),
+            Error::Io(e) => write!(f, "io: {e}"),
         }
     }
 }
@@ -76,6 +148,10 @@ struct CatalogItem {
     name_vi: String,
     category: String,
     rarity: Option<i64>,
+    #[serde(default)]
+    price: Option<i64>,
+    #[serde(default)]
+    fish_soup: Option<bool>,
     #[serde(default)]
     tags: serde_json::Value,
     codex_group: Option<String>,
@@ -114,6 +190,15 @@ impl Storage {
         Ok(Self { conn })
     }
 
+    pub fn set_setting(&self, key: &str, value: &serde_json::Value) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO app_settings (key, value_json) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
+            params![key, value.to_string()],
+        )?;
+        Ok(())
+    }
+
     pub fn setting(&self, key: &str) -> Result<Option<serde_json::Value>> {
         let raw: Option<String> = self
             .conn
@@ -142,13 +227,14 @@ impl Storage {
         let tx = self.conn.transaction()?;
         {
             let mut upsert = tx.prepare(
-                "INSERT INTO items (id, slug, name_vi, category, rarity, tags_json, codex_group, icon)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                "INSERT INTO items (id, slug, name_vi, category, rarity, price, tags_json, codex_group, icon,
+                                    fish_soup)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
                  ON CONFLICT(id) DO UPDATE SET
                     slug = excluded.slug, name_vi = excluded.name_vi,
-                    category = excluded.category, rarity = excluded.rarity,
+                    category = excluded.category, rarity = excluded.rarity, price = excluded.price,
                     tags_json = excluded.tags_json, codex_group = excluded.codex_group,
-                    icon = excluded.icon",
+                    icon = excluded.icon, fish_soup = excluded.fish_soup",
             )?;
             for it in &catalog.items {
                 let tags = if it.tags.is_null() {
@@ -162,9 +248,11 @@ impl Storage {
                     it.name_vi,
                     it.category,
                     it.rarity,
+                    it.price,
                     tags,
                     it.codex_group,
-                    it.icon
+                    it.icon,
+                    it.fish_soup
                 ])?;
             }
         }
@@ -182,6 +270,23 @@ impl Storage {
             version: catalog.version,
             count: catalog.items.len(),
         })
+    }
+
+    /// Every catalog row, for building the OCR name matcher.
+    pub fn catalog_entries(&self) -> Result<Vec<CatalogEntry>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name_vi, category, rarity, price FROM items ORDER BY id")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(CatalogEntry {
+                id: r.get(0)?,
+                name_vi: r.get::<_, String>(1)?.trim().to_owned(),
+                category: r.get(2)?,
+                rarity: r.get(3)?,
+                price: r.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn item_count(&self) -> Result<i64> {
@@ -209,7 +314,7 @@ mod tests {
     fn catalog(version: &str, name: &str) -> String {
         format!(
             r#"{{"version":"{version}","count":2,"items":[
-                {{"id":41001,"slug":"calico-koi","name_vi":"{name}","category":"fish","rarity":2,
+                {{"id":41001,"slug":"calico-koi","name_vi":"{name}","category":"fish","rarity":2,"price":35,
                   "tags":{{"sources":["Câu Cá"]}},"codex_group":"fish","icon":"images/fish/41001.webp"}},
                 {{"id":30130,"slug":"iron-ore","name_vi":"Quặng Sắt","category":"material","rarity":1,
                   "tags":{{}},"codex_group":null,"icon":null}}
@@ -272,5 +377,36 @@ mod tests {
             )
             .unwrap();
         assert!(codex > 300, "expected the creature codex, got {codex}");
+
+        let entries = s.catalog_entries().unwrap();
+        assert_eq!(entries.len(), count);
+        let fish: Vec<_> = entries.iter().filter(|e| e.is_fish()).collect();
+        assert_eq!(fish.len(), 140);
+        assert!(
+            fish.iter().all(|e| e.price.is_some_and(|p| p > 0)),
+            "every fish has a price"
+        );
+    }
+
+    #[test]
+    fn version_one_database_gains_the_price_column() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(MIGRATIONS[0]).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+        conn.execute(
+            "INSERT INTO items (id, name_vi, category) VALUES (41001, 'Cá Koi', 'fish')",
+            [],
+        )
+        .unwrap();
+        let mut s = Storage::init(conn).unwrap();
+        assert_eq!(s.catalog_entries().unwrap()[0].price, None);
+        s.sync_catalog(&catalog("v2", "Cá Koi Calico")).unwrap();
+        let koi = s
+            .catalog_entries()
+            .unwrap()
+            .into_iter()
+            .find(|e| e.id == 41001)
+            .unwrap();
+        assert_eq!(koi.price, Some(35));
     }
 }

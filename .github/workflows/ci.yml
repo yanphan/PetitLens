@@ -29,6 +29,18 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Static Leptonica + Tesseract for sys-ocr; rebuilt only when the build script changes.
+      - uses: actions/cache@v4
+        id: tesseract-cache
+        with:
+          path: src-tauri/vendor/tesseract
+          key: tesseract-${{ runner.os }}-${{ hashFiles('scripts/build-tesseract.ps1') }}
+
+      - name: Build Tesseract
+        if: steps.tesseract-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./scripts/build-tesseract.ps1
+
       - name: Crate boundaries
         run: node scripts/check-boundaries.mjs
 

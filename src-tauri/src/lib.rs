@@ -1,9 +1,553 @@
 //! Thin Tauri shell: windows, tray, IPC commands. Logic lives in the workspace crates.
+//!
+//! On start it opens the database and starts [`tracker_app::live`], which counts catches
+//! in the background. Commands read views from `tracker_app::views`; the live loop's
+//! status and catches are forwarded as the `live://status` and `live://catch` events.
 
-use std::sync::Mutex;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
-use tauri::Manager;
+use serde::Serialize;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::path::BaseDirectory;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl,
+    WebviewWindowBuilder, WindowEvent, Wry,
+};
+use tracker_app::assets::{self, AssetPack, Source, Stage};
+use tracker_app::live::{GAME_EXE, LAST_UID_KEY, Live, LiveConfig, LiveEvent, LiveStatus};
+use tracker_app::views::{self, StatsQuery};
+use tracker_app::{DEFAULT_ACCOUNT, FishingFilter, Storage};
+
+struct App {
+    storage: Arc<Mutex<Storage>>,
+    status: Mutex<StatusDto>,
+    utc_offset: i32,
+    _live: Mutex<Option<Live>>,
+    data_dir: PathBuf,
+    pack: Option<AssetPack>,
+    images: Mutex<ImagesDto>,
+}
+
+/// State of the image pack, as the UI shows it.
+#[derive(Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImagesDto {
+    /// missing | downloading | ready | error | unavailable (no host and no local zip)
+    state: &'static str,
+    stage: Option<&'static str>,
+    done: u64,
+    total: u64,
+    size: u64,
+    version: u32,
+    error: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StatusDto {
+    /// `starting`, `no_game`, `watching`, `minimized` or `error`.
+    state: &'static str,
+    foreground: bool,
+    windowed: bool,
+    width: u32,
+    height: u32,
+    message: Option<String>,
+    uid: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CatchEvent {
+    id: i64,
+    item_id: i64,
+    name: String,
+    quality: &'static str,
+    at: i64,
+    foreground: bool,
+}
+
+type CmdResult<T> = Result<T, String>;
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+impl App {
+    fn storage(&self) -> std::sync::MutexGuard<'_, Storage> {
+        self.storage.lock().expect("storage lock")
+    }
+}
+
+#[tauri::command]
+fn status(app: State<'_, App>) -> StatusDto {
+    app.status.lock().expect("status lock").clone()
+}
+
+#[tauri::command]
+fn today_view(app: State<'_, App>) -> CmdResult<views::TodayView> {
+    views::today(&app.storage(), tracker_app::unix_ms_now(), app.utc_offset).map_err(err)
+}
+
+#[tauri::command]
+fn stats_view(app: State<'_, App>, query: StatsQuery) -> CmdResult<views::StatsView> {
+    views::stats(
+        &app.storage(),
+        &query,
+        tracker_app::unix_ms_now(),
+        app.utc_offset,
+    )
+    .map_err(err)
+}
+
+#[tauri::command]
+fn manual_list(app: State<'_, App>, limit: Option<u32>) -> CmdResult<Vec<views::ManualDto>> {
+    views::manual_list(
+        &app.storage(),
+        tracker_app::unix_ms_now(),
+        app.utc_offset,
+        limit.unwrap_or(100),
+    )
+    .map_err(err)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ManualDetail {
+    session: views::ManualDto,
+    stats: views::StatsView,
+    share_text: String,
+}
+
+#[tauri::command]
+fn manual_detail(app: State<'_, App>, id: i64) -> CmdResult<Option<ManualDetail>> {
+    let storage = app.storage();
+    let now = tracker_app::unix_ms_now();
+    let Some(m) = storage.manual_session(id).map_err(err)? else {
+        return Ok(None);
+    };
+    let session = views::manual_dto(&storage, &m, now, app.utc_offset, 0).map_err(err)?;
+    let query = StatsQuery {
+        manual_id: Some(id),
+        ..StatsQuery::default()
+    };
+    Ok(Some(ManualDetail {
+        stats: views::stats(&storage, &query, now, app.utc_offset).map_err(err)?,
+        share_text: views::share_text(&storage, &session, app.utc_offset).map_err(err)?,
+        session,
+    }))
+}
+
+#[tauri::command]
+fn manual_start(
+    handle: AppHandle,
+    app: State<'_, App>,
+    label: Option<String>,
+) -> CmdResult<views::ManualDto> {
+    let storage = app.storage();
+    let now = tracker_app::unix_ms_now();
+    let (m, _) = storage
+        .start_manual_session(DEFAULT_ACCOUNT, label.as_deref(), now, app.utc_offset)
+        .map_err(err)?;
+    let dto = views::manual_dto(&storage, &m, now, app.utc_offset, 3).map_err(err)?;
+    drop(storage);
+    data_changed(&handle);
+    Ok(dto)
+}
+
+#[tauri::command]
+fn manual_stop(handle: AppHandle, app: State<'_, App>) -> CmdResult<Option<views::ManualDto>> {
+    let storage = app.storage();
+    let now = tracker_app::unix_ms_now();
+    let dto = storage
+        .stop_manual_session(DEFAULT_ACCOUNT, now)
+        .map_err(err)?
+        .map(|m| views::manual_dto(&storage, &m, now, app.utc_offset, 0))
+        .transpose()
+        .map_err(err)?;
+    drop(storage);
+    data_changed(&handle);
+    Ok(dto)
+}
+
+#[tauri::command]
+fn auto_sessions(app: State<'_, App>, limit: Option<u32>) -> CmdResult<Vec<views::AutoSessionDto>> {
+    views::auto_sessions(&app.storage(), limit.unwrap_or(100)).map_err(err)
+}
+
+#[tauri::command]
+fn price_mode(app: State<'_, App>) -> CmdResult<String> {
+    Ok(app.storage().fishing_price_mode().map_err(err)?.to_string())
+}
+
+#[tauri::command]
+fn set_price_mode(handle: AppHandle, app: State<'_, App>, mode: String) -> CmdResult<()> {
+    let mode = mode.parse().map_err(err)?;
+    app.storage().set_fishing_price_mode(mode).map_err(err)?;
+    data_changed(&handle);
+    Ok(())
+}
+
+#[tauri::command]
+fn images_status(app: State<'_, App>) -> ImagesDto {
+    app.images.lock().expect("images lock").clone()
+}
+
+#[tauri::command]
+fn images_download(handle: AppHandle) {
+    start_image_download(&handle);
+}
+
+fn set_images(handle: &AppHandle, f: impl FnOnce(&mut ImagesDto)) {
+    let app = handle.state::<App>();
+    let mut images = app.images.lock().expect("images lock");
+    f(&mut images);
+    let _ = handle.emit("images://status", images.clone());
+}
+
+/// A local copy of the pack used instead of the download: `PETIT_ASSETS_ZIP`, or in debug builds
+/// the `dist-assets/` folder that `scripts/build-asset-pack.mjs` writes.
+fn local_pack(pack: &AssetPack) -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("PETIT_ASSETS_ZIP") {
+        return Some(PathBuf::from(p));
+    }
+    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../dist-assets")
+        .join(&pack.file);
+    (cfg!(debug_assertions) && dev.is_file()).then_some(dev)
+}
+
+/// Downloads and installs the pack on a background thread, unless one is running or done.
+fn start_image_download(handle: &AppHandle) {
+    let app = handle.state::<App>();
+    let Some(pack) = app.pack.clone() else { return };
+    let local = local_pack(&pack);
+    {
+        let mut images = app.images.lock().expect("images lock");
+        if matches!(images.state, "downloading" | "ready") {
+            return;
+        }
+        if local.is_none() && pack.url.is_empty() {
+            images.state = "unavailable";
+            return;
+        }
+        images.state = "downloading";
+        images.stage = Some("download");
+        images.done = 0;
+        images.total = pack.size;
+        images.error = None;
+        let _ = handle.emit("images://status", images.clone());
+    }
+    let data_dir = app.data_dir.clone();
+    let handle = handle.clone();
+    std::thread::spawn(move || {
+        let client = format!("petit-tracker/{}", env!("CARGO_PKG_VERSION"));
+        let source = match &local {
+            Some(path) => Source::File(path),
+            None => Source::Url {
+                url: &pack.url,
+                client: &client,
+            },
+        };
+        let mut last_pct = u64::MAX;
+        let result = assets::install(&pack, &data_dir, source, |p| {
+            let pct = (p.done * 100).checked_div(p.total).unwrap_or(0);
+            if pct != last_pct || p.done == p.total {
+                last_pct = pct;
+                set_images(&handle, |s| {
+                    s.stage = Some(match p.stage {
+                        Stage::Download => "download",
+                        Stage::Verify => "verify",
+                        Stage::Extract => "extract",
+                    });
+                    s.done = p.done;
+                    s.total = p.total;
+                });
+            }
+        });
+        set_images(&handle, |s| match result {
+            Ok(_) => {
+                s.state = "ready";
+                s.stage = None;
+                s.error = None;
+            }
+            Err(e) => {
+                s.state = "error";
+                s.stage = None;
+                s.error = Some(e.to_string());
+            }
+        });
+    });
+}
+
+/// Serves `http://petimg.localhost/images/...` from the installed pack.
+fn serve_image(handle: &AppHandle, path: &str) -> tauri::http::Response<Vec<u8>> {
+    let not_found = || {
+        tauri::http::Response::builder()
+            .status(404)
+            .body(Vec::new())
+            .expect("static response")
+    };
+    let app = handle.state::<App>();
+    let Some(pack) = &app.pack else {
+        return not_found();
+    };
+    match assets::resolve(&pack.dir(&app.data_dir), path).and_then(|p| std::fs::read(p).ok()) {
+        Some(bytes) => tauri::http::Response::builder()
+            .header("Content-Type", "image/webp")
+            .header("Cache-Control", "public, max-age=31536000, immutable")
+            .body(bytes)
+            .expect("static response"),
+        None => not_found(),
+    }
+}
+
+/// Tells every window (main and overlay) that lượt câu or price settings changed.
+fn data_changed(handle: &AppHandle) {
+    let _ = handle.emit("data://changed", ());
+}
+
+const OVERLAY: &str = "overlay";
+const OVERLAY_POS_KEY: &str = "overlay.position";
+const OVERLAY_SIZE: (f64, f64) = (400.0, 236.0);
+const OVERLAY_BAR: f64 = 34.0;
+
+/// Tray check item that mirrors whether the overlay is open.
+struct OverlayMenu(CheckMenuItem<Wry>);
+
+#[tauri::command]
+fn overlay_visible(handle: AppHandle) -> bool {
+    handle.get_webview_window(OVERLAY).is_some()
+}
+
+/// Async: building a window inside a sync command deadlocks on Windows.
+#[tauri::command]
+async fn overlay_set(handle: AppHandle, visible: bool) -> CmdResult<()> {
+    set_overlay(&handle, visible).map_err(err)
+}
+
+/// Opens the Mini Overlay (top right of the primary monitor, or where it was last left) or closes it.
+fn set_overlay(handle: &AppHandle, visible: bool) -> tauri::Result<()> {
+    let existing = handle.get_webview_window(OVERLAY);
+    match (visible, existing) {
+        (true, Some(w)) => {
+            w.show()?;
+        }
+        (true, None) => {
+            let saved = handle
+                .state::<App>()
+                .storage()
+                .setting(OVERLAY_POS_KEY)
+                .ok()
+                .flatten()
+                .and_then(|v| Some((v.get("x")?.as_i64()? as i32, v.get("y")?.as_i64()? as i32)));
+            let w =
+                WebviewWindowBuilder::new(handle, OVERLAY, WebviewUrl::App("index.html".into()))
+                    .title("Petit Tracker – Mini Overlay")
+                    .inner_size(OVERLAY_SIZE.0, OVERLAY_SIZE.1)
+                    .decorations(false)
+                    .transparent(true)
+                    .shadow(false)
+                    .always_on_top(true)
+                    .skip_taskbar(true)
+                    .resizable(false)
+                    .maximizable(false)
+                    .minimizable(false)
+                    .focused(false)
+                    .visible(false)
+                    .build()?;
+            let pos = match saved.filter(|&(x, y)| on_some_monitor(&w, x, y)) {
+                Some((x, y)) => PhysicalPosition::new(x, y),
+                None => default_overlay_position(&w),
+            };
+            w.set_position(pos)?;
+            w.show()?;
+        }
+        (false, Some(w)) => {
+            if let Ok(p) = w.outer_position() {
+                let _ = handle
+                    .state::<App>()
+                    .storage()
+                    .set_setting(OVERLAY_POS_KEY, &serde_json::json!({ "x": p.x, "y": p.y }));
+            }
+            w.destroy()?;
+        }
+        (false, None) => {}
+    }
+    if let Some(menu) = handle.try_state::<OverlayMenu>() {
+        let _ = menu.0.set_checked(visible);
+    }
+    let _ = handle.emit("overlay://visible", visible);
+    Ok(())
+}
+
+fn on_some_monitor(w: &tauri::WebviewWindow, x: i32, y: i32) -> bool {
+    w.available_monitors().unwrap_or_default().iter().any(|m| {
+        let (p, s) = (m.position(), m.size());
+        x >= p.x && y >= p.y && x < p.x + s.width as i32 - 40 && y < p.y + s.height as i32 - 20
+    })
+}
+
+fn default_overlay_position(w: &tauri::WebviewWindow) -> PhysicalPosition<i32> {
+    let Some(m) = w.primary_monitor().ok().flatten() else {
+        return PhysicalPosition::new(40, 40);
+    };
+    let scale = m.scale_factor();
+    let width = (OVERLAY_SIZE.0 * scale) as i32;
+    let margin = (24.0 * scale) as i32;
+    PhysicalPosition::new(
+        m.position().x + m.size().width as i32 - width - margin,
+        m.position().y + (96.0 * scale) as i32,
+    )
+}
+
+/// The overlay folds to its 32 px title bar and back.
+#[tauri::command]
+fn overlay_collapse(handle: AppHandle, collapsed: bool) -> CmdResult<()> {
+    if let Some(w) = handle.get_webview_window(OVERLAY) {
+        let h = if collapsed {
+            OVERLAY_BAR
+        } else {
+            OVERLAY_SIZE.1
+        };
+        w.set_size(LogicalSize::new(OVERLAY_SIZE.0, h))
+            .map_err(err)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn export_csv(app: State<'_, App>, path: String, query: StatsQuery) -> CmdResult<usize> {
+    let storage = app.storage();
+    let mut filter = FishingFilter {
+        account_key: Some(DEFAULT_ACCOUNT.to_owned()),
+        session_id: query.session_id,
+        from_ms: query.from,
+        to_ms: query.to,
+    };
+    if let Some(id) = query.manual_id
+        && let Some(m) = storage.manual_session(id).map_err(err)?
+    {
+        filter = m.filter();
+    }
+    let mut file = std::io::BufWriter::new(std::fs::File::create(&path).map_err(err)?);
+    storage.export_catches_csv(&filter, &mut file).map_err(err)
+}
+
+fn status_dto(status: &LiveStatus, uid: Option<String>) -> StatusDto {
+    let base = StatusDto {
+        uid,
+        ..StatusDto::default()
+    };
+    match status {
+        LiveStatus::Starting => StatusDto {
+            state: "starting",
+            ..base
+        },
+        LiveStatus::NoGame => StatusDto {
+            state: "no_game",
+            ..base
+        },
+        LiveStatus::Minimized => StatusDto {
+            state: "minimized",
+            ..base
+        },
+        LiveStatus::Watching {
+            foreground,
+            windowed,
+            width,
+            height,
+        } => StatusDto {
+            state: "watching",
+            foreground: *foreground,
+            windowed: *windowed,
+            width: *width,
+            height: *height,
+            ..base
+        },
+        LiveStatus::Error(message) => StatusDto {
+            state: "error",
+            message: Some(message.clone()),
+            ..base
+        },
+    }
+}
+
+fn on_live(handle: &AppHandle, event: LiveEvent) {
+    let app = handle.state::<App>();
+    match event {
+        LiveEvent::Status(s) => {
+            let mut current = app.status.lock().expect("status lock");
+            *current = status_dto(&s, current.uid.clone());
+            let _ = handle.emit("live://status", current.clone());
+        }
+        LiveEvent::Uid(uid) => {
+            let mut current = app.status.lock().expect("status lock");
+            current.uid = Some(uid);
+            let _ = handle.emit("live://status", current.clone());
+        }
+        LiveEvent::Catch(c) => {
+            let _ = handle.emit(
+                "live://catch",
+                CatchEvent {
+                    id: c.event_id,
+                    item_id: c.item_id,
+                    name: c.name_vi,
+                    quality: views::quality(c.rarity),
+                    at: c.captured_at,
+                    foreground: c.foreground,
+                },
+            );
+        }
+    }
+}
+
+fn show_main(handle: &AppHandle) {
+    if let Some(window) = handle.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "Mở Petit Tracker", true, None::<&str>)?;
+    let overlay =
+        CheckMenuItem::with_id(app, "overlay", "Mini Overlay", true, false, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Thoát", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &overlay, &sep, &quit])?;
+    app.manage(OverlayMenu(overlay));
+    let mut tray = TrayIconBuilder::with_id("main")
+        .tooltip("Petit Tracker")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|handle, event| match event.id.as_ref() {
+            "open" => show_main(handle),
+            "overlay" => {
+                let on = handle.get_webview_window(OVERLAY).is_none();
+                let _ = set_overlay(handle, on);
+            }
+            "quit" => handle.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -14,12 +558,107 @@ pub fn run() {
             let catalog = app
                 .path()
                 .resolve("resources/catalog.json", BaseDirectory::Resource)?;
-            let (storage, sync) =
-                tracker_app::open_storage(&data_dir.join("tracker.db"), &catalog)?;
-            eprintln!("catalog: {sync:?}");
-            app.manage(Mutex::new(storage));
+            let tessdata = app
+                .path()
+                .resolve("resources/tessdata", BaseDirectory::Resource)?;
+            let (storage, _) = tracker_app::open_storage(&data_dir.join("tracker.db"), &catalog)?;
+            let uid = storage
+                .setting(LAST_UID_KEY)?
+                .and_then(|v| v.as_str().map(str::to_owned));
+            let storage = Arc::new(Mutex::new(storage));
+            let utc_offset = tracker_app::local_utc_offset_secs();
+            let pack = app
+                .path()
+                .resolve("resources/assets-pack.json", BaseDirectory::Resource)
+                .ok()
+                .and_then(|p| AssetPack::load(&p).ok());
+            let images = match &pack {
+                Some(pack) => ImagesDto {
+                    state: if pack.is_installed(&data_dir) {
+                        "ready"
+                    } else {
+                        "missing"
+                    },
+                    size: pack.size,
+                    version: pack.pack_version,
+                    ..ImagesDto::default()
+                },
+                None => ImagesDto {
+                    state: "unavailable",
+                    ..ImagesDto::default()
+                },
+            };
+            let needs_download = images.state == "missing";
+            app.manage(App {
+                storage: storage.clone(),
+                status: Mutex::new(status_dto(&LiveStatus::Starting, uid)),
+                utc_offset,
+                _live: Mutex::new(None),
+                data_dir: data_dir.clone(),
+                pack: pack.clone(),
+                images: Mutex::new(images),
+            });
+            if needs_download {
+                start_image_download(app.handle());
+            }
+            let handle = app.handle().clone();
+            let live = Live::start(
+                LiveConfig {
+                    storage,
+                    tessdata,
+                    exe: GAME_EXE.to_owned(),
+                    utc_offset_secs: utc_offset,
+                },
+                move |event| on_live(&handle, event),
+            );
+            *app.state::<App>()._live.lock().expect("live lock") = Some(live);
+            setup_tray(app)?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .on_window_event(|window, event| {
+            // Closing hides the window; counting goes on from the tray.
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .register_uri_scheme_protocol("petimg", |ctx, request| {
+            serve_image(ctx.app_handle(), request.uri().path())
+        })
+        .invoke_handler(tauri::generate_handler![
+            images_status,
+            images_download,
+            overlay_visible,
+            overlay_set,
+            overlay_collapse,
+            status,
+            today_view,
+            stats_view,
+            manual_list,
+            manual_detail,
+            manual_start,
+            manual_stop,
+            auto_sessions,
+            price_mode,
+            set_price_mode,
+            export_csv,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Stop the live loop before the process ends.
+                if let Some(live) = handle
+                    .state::<App>()
+                    ._live
+                    .lock()
+                    .expect("live lock")
+                    .take()
+                {
+                    live.stop();
+                }
+            }
+        });
 }

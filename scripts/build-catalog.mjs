@@ -4,7 +4,8 @@
 //   outFile    defaults to src-tauri/resources/catalog.json
 //
 // Output rows match the `items` table: id, slug, name_vi, category, rarity,
-// tags, codex_group, icon. `version` is a hash of the rows, so the app reloads
+// price, fish_soup, tags, codex_group, icon. `price` is the base sell price (1 star for fish),
+// null when the item cannot be sold. `version` is a hash of the rows, so the app reloads
 // the catalog only when its content actually changes.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -38,6 +39,16 @@ function categoryOfGeneric(group) {
 
 const firstFacet = (r, key) => r.f?.[key]?.[0] ?? r.facts?.[key]?.[0] ?? null;
 
+// Fish that fit a recipe slot asking for fish ("Cá ..."): the 125 species Súp Cá Theo
+// Mùa (catch-of-the-day soup, two fish) accepts. Rays, pufferfish, sturgeon and a few
+// others fit no such slot.
+const fishDishes = new Set(
+  load("crafting/cooking.json")
+    .filter((d) => d.slots.some((s) => s.label.includes("Cá")))
+    .map((d) => d.id),
+);
+const fitsFishSoup = (r) => (r.usedIn ?? []).some((u) => fishDishes.has(u.id));
+
 function row(r, category, codex) {
   const tags = {};
   const group = firstFacet(r, "Category") ?? firstFacet(r, "Type");
@@ -51,6 +62,8 @@ function row(r, category, codex) {
     name_vi: r.name.trim(),
     category,
     rarity: r.rank ?? null,
+    price: typeof r.price === "number" && r.price > 0 ? r.price : null,
+    fish_soup: category === "fish" ? fitsFishSoup(r) : null,
     tags,
     codex_group: codex ? category : null,
     icon: r.icon ?? null,

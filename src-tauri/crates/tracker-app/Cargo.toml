@@ -13,3 +13,12 @@ sys-capture = { path = "../sys-capture" }
 sys-ocr = { path = "../sys-ocr" }
 tracker-domain = { path = "../tracker-domain" }
 tracker-storage = { path = "../tracker-storage" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = "3"
+zip = { version = "9", default-features = false }
+windows = { version = "0.101", features = ["Win32_System_Time"] }
+
+[dev-dependencies]
+png = "0.18"

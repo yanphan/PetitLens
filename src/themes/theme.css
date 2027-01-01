@@ -1,28 +1,119 @@
 @import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
 
-/* Design tokens. Rarity colors are kept separate from brand colors. */
+/* Design tokens: warm cream paper, sea-teal brand, quality colors kept apart from the brand. */
 :root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --text: #161a20;
-  --muted: #5d6673;
-  --border: #e1e5ea;
-  --accent: #2f6fed;
-
-  --ctl-h-sm: 26px;
-  --ctl-h-md: 30px;
-  --ctl-h-lg: 34px;
-  --ctl-h-xl: 38px;
-  --nav-w: 56px;
+  --bg: #f6efe3;
+  --surface: #fffcf6;
+  --surface2: #f4ecdf;
+  --border: #e7dac6;
+  --text: #3a2e24;
+  --text2: #7a6a58;
+  --muted: #a8977f;
+  --brand: #12959a;
+  --brand-soft: #dcf1ee;
+  --brand-deep: #0b6f78;
+  --on-brand: #ffffff;
+  --success: #2e9b5c;
+  --success-soft: #e2f3e7;
+  --warning: #c27a12;
+  --warning-soft: #fbeed3;
+  --danger: #d0533f;
+  --danger-soft: #fbe6e1;
+  --gold: #c98411;
+  --gold-soft: #fcefd2;
+  --purple: #8656d6;
+  --purple-soft: #efe6fc;
+  --normal: #6f7f92;
+  --normal-soft: #ece9e3;
+  --coral: #e0734f;
+  --coral-soft: #fde8df;
+  --sky: #3d8bd4;
+  --sky-soft: #e2eefa;
+  --now: #e0734f;
+  --tooltip: #3a2e24;
+  --shadow: 0 1px 0 rgba(120, 88, 48, 0.05), 0 6px 18px -6px rgba(120, 88, 48, 0.14);
+  --line-soft: #efe5d6;
+  --sea-1: #1aa6a6;
+  --sea-2: #2b7fc0;
+  color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #0f1216;
-  --surface: #171b21;
-  --text: #e8ebef;
-  --muted: #98a1ad;
-  --border: #272d36;
-  --accent: #6b9bff;
+  --bg: #111923;
+  --surface: #18222e;
+  --surface2: #202c3a;
+  --border: #2b3a4c;
+  --text: #f2ece2;
+  --text2: #a7b1bf;
+  --muted: #6f7c8d;
+  --brand: #3cc6c0;
+  --brand-soft: #16393b;
+  --brand-deep: #7fe0da;
+  --on-brand: #082022;
+  --success: #52c58a;
+  --success-soft: #16352a;
+  --warning: #f0aa45;
+  --warning-soft: #3b2e16;
+  --danger: #f2826d;
+  --danger-soft: #3d221d;
+  --gold: #f0b34c;
+  --gold-soft: #3b2f17;
+  --purple: #ad8cf5;
+  --purple-soft: #2e2448;
+  --normal: #93a3b8;
+  --normal-soft: #253140;
+  --coral: #f2906d;
+  --coral-soft: #3d2620;
+  --sky: #6fb0ec;
+  --sky-soft: #1b3047;
+  --now: #f2906d;
+  --tooltip: #0a0f15;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.25), 0 8px 20px -8px rgba(0, 0, 0, 0.5);
+  --line-soft: #233040;
+  --sea-1: #0f6f78;
+  --sea-2: #1b4c80;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Be Vietnam Pro", system-ui, "Segoe UI", sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface2);
+  --color-line: var(--border);
+  --color-line-soft: var(--line-soft);
+  --color-ink: var(--text);
+  --color-ink2: var(--text2);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-purple: var(--purple);
+  --color-purple-soft: var(--purple-soft);
+  --color-normal: var(--normal);
+  --color-normal-soft: var(--normal-soft);
+  --color-now: var(--now);
+  --color-brand-deep: var(--brand-deep);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-tooltip: var(--tooltip);
+  --radius-card: 18px;
+  --shadow-card: var(--shadow);
+  --radius-btn: 11px;
 }
 
 html, body, #root { height: 100%; }
@@ -30,5 +121,39 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 system-ui, "Segoe UI", sans-serif;
+  font: 14px/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
 }
+input, textarea, .selectable { user-select: text; }
+.tabular { font-variant-numeric: tabular-nums; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; border: 2px solid var(--bg); }
+
+@keyframes row-in { from { background: var(--brand-soft); transform: translateY(-8px) scale(.98); } to { background: transparent; transform: none; } }
+.row-new { animation: row-in 1s ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.toast-in { animation: toast-in .18s ease-out; }
+
+/* Sea band behind the Today hero. */
+.sea {
+  background:
+    radial-gradient(120% 140% at 85% -20%, rgba(255, 255, 255, 0.28), transparent 55%),
+    linear-gradient(120deg, var(--sea-1), var(--sea-2));
+}
+.wave { animation: wave 9s ease-in-out infinite alternate; }
+.wave-slow { animation: wave 14s ease-in-out infinite alternate-reverse; }
+@keyframes wave { from { transform: translateX(0); } to { transform: translateX(-60px); } }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-5px) rotate(3deg); } }
+.bob { animation: bob 3.2s ease-in-out infinite; }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+.pop { animation: pop .45s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes plus { 0% { transform: translateY(6px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
+.plus-one { animation: plus 1.6s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .wave, .wave-slow, .bob, .pop, .plus-one, .row-new { animation: none; } }
+
+/* Mini Overlay window: transparent page, the panel draws its own rounded background. */
+html.overlay-root, html.overlay-root body, html.overlay-root #root { background: transparent; }
+@keyframes overlay-new { from { background: rgba(60, 198, 192, 0.35); } to { background: transparent; } }
+.overlay-new { animation: overlay-new 1.2s ease-out; }

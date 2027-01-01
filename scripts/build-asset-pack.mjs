@@ -1,29 +1,38 @@
-// Packs the dataset images into a release asset plus a manifest for the app's downloader.
-// Usage: node scripts/build-asset-pack.mjs [datasetDir] [outDir] [packVersion]
-//   datasetDir  defaults to data-raw/petit_planet_vi_dataset_ver1
-//   outDir      defaults to dist-assets (not in Git; upload its files to a release)
-//   packVersion defaults to 1
+// Packs catalog icons into a zip the app downloads after install, and pins it for the app.
+// Usage: node scripts/build-asset-pack.mjs [--dataset DIR] [--out DIR] [--version N]
+//                                          [--categories fish,insect,...] [--url URL]
+//   --dataset     defaults to data-raw/petit_planet_vi_dataset_ver1
+//   --out         defaults to dist-assets (not in Git; upload the zip to the asset host)
+//   --version     pack version, defaults to 1 (bump it when the images change)
+//   --categories  catalog categories whose icons go in, defaults to fish (what the app shows today)
+//   --url         where the app downloads the zip; kept from the current pin when left out
 //
+// Writes dist-assets/images-v<N>.zip, dist-assets/assets-manifest.json and
+// src-tauri/resources/assets-pack.json (committed, bundled: version, file, size, SHA-256, URL).
 // The zip is store-only (WebP is already compressed) with fixed timestamps, so the
 // same images always produce the same bytes and the same SHA-256.
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { crc32 } from "node:zlib";
 
-const datasetDir = process.argv[2] ?? "data-raw/petit_planet_vi_dataset_ver1";
-const outDir = process.argv[3] ?? "dist-assets";
-const packVersion = Number(process.argv[4] ?? 1);
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+};
+const datasetDir = arg("dataset", "data-raw/petit_planet_vi_dataset_ver1");
+const outDir = arg("out", "dist-assets");
+const packVersion = Number(arg("version", 1));
+const categories = new Set(arg("categories", "fish").split(","));
+const pinPath = "src-tauri/resources/assets-pack.json";
+const oldPin = existsSync(pinPath) ? JSON.parse(readFileSync(pinPath, "utf8")) : {};
+const url = arg("url", oldPin.url ?? "");
 
-function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
-  );
-}
-
-const files = walk(join(datasetDir, "images"))
-  .filter((p) => p.endsWith(".webp"))
-  .map((p) => ({ abs: p, name: relative(datasetDir, p).split(sep).join("/") }))
+const catalog = JSON.parse(readFileSync("src-tauri/resources/catalog.json", "utf8"));
+const files = [...new Set(catalog.items.filter((i) => categories.has(i.category) && i.icon).map((i) => i.icon))]
+  .filter((name) => /^images\/[a-z0-9_-]+\/[A-Za-z0-9_-]+\.webp$/.test(name))
+  .map((name) => ({ abs: join(datasetDir, name), name }))
+  .filter((f) => existsSync(f.abs) || (console.warn(`missing ${f.abs}`), false))
   .sort((a, b) => (a.name < b.name ? -1 : 1));
 
 // 1980-01-01 00:00 in DOS format: the fixed timestamp for every entry.
@@ -100,5 +109,8 @@ const manifest = {
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, zipName), zip);
 writeFileSync(join(outDir, "assets-manifest.json"), JSON.stringify(manifest) + "\n");
-console.log(`Wrote ${join(outDir, zipName)}: ${files.length} files, ${(zip.length / 1048576).toFixed(1)} MiB`);
+const pin = { pack_version: packVersion, file: zipName, size: zip.length, sha256: manifest.sha256, count: files.length, url };
+writeFileSync(pinPath, JSON.stringify(pin, null, 2) + "\n");
+console.log(`Wrote ${join(outDir, zipName)}: ${files.length} files, ${(zip.length / 1048576).toFixed(2)} MiB`);
+console.log(url ? `Pinned in ${pinPath}; upload the zip so that it is served at ${url}` : `Pinned in ${pinPath} without a URL: pass --url once the host is ready`);
 console.log(`sha256 ${manifest.sha256}`);

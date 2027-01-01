@@ -12,9 +12,14 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "Petit Tracker",
-        "width": 1100,
-        "height": 720
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "decorations": false,
+        "center": true
       }
     ],
     "security": {
@@ -23,7 +28,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -32,7 +39,21 @@
       "icons/icon.ico"
     ],
     "resources": [
-      "resources/catalog.json"
-    ]
+      "resources/catalog.json",
+      "resources/tessdata/vie.traineddata",
+      "resources/assets-pack.json"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Vietnamese",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    },
+    "shortDescription": "Đếm cá và thống kê câu cá cho Petit Planet",
+    "publisher": "Petit Tracker"
   }
 }

@@ -23,14 +23,15 @@ dist-ssr
 *.sln
 *.sw?
 
-# Spikes
-spikes/*/target/
-spikes/*/out/
+# Static Tesseract build (scripts/build-tesseract.ps1)
+src-tauri/vendor/
 
-# Raw dataset and generated asset packs (published as release assets, not committed)
+# Raw dataset and the image pack built from it (hosted outside Git)
 petit_planet_vi_dataset_*.zip
 data-raw/
 dist-assets/
 
-# Local docs (kept outside Git history)
+# Local docs and the old capture spike with its recorded test captures (kept outside Git)
 docs/
+spikes/
+__pycache__/

@@ -1,5 +1,13 @@
 //! Pure Rust domain core. Must not depend on system crates.
 
+pub mod catalog;
+pub mod fishing;
+pub mod pricing;
+pub mod session;
+pub mod time;
+pub mod toast;
+pub mod uid;
+
 /// Reference frame that every ROI is normalized to.
 pub const REFERENCE_WIDTH: u32 = 1280;
 pub const REFERENCE_HEIGHT: u32 = 720;
