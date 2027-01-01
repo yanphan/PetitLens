@@ -105,7 +105,7 @@ export default function Overlay() {
     : shown === "today" ? "Hôm nay"
       : autoId != null ? `Lượt tự động #${autoId}` : "Chưa có lượt đang câu";
   const subtitle = shown === "manual" && manual ? `từ ${clock(manual.startedAt)} · tự kết thúc 06:00`
-    : shown === "current" ? (autoId == null ? "câu con tiếp theo để mở lượt mới" : "đang câu")
+    : shown === "current" ? (autoId == null ? "câu con tiếp theo là bắt đầu lượt mới" : "đang câu")
       : `${s?.sessions ?? 0} lượt tự động`;
 
   const alert = state === "minimized" ? "game thu nhỏ, tạm dừng đếm"
@@ -179,7 +179,7 @@ export default function Overlay() {
                 <li className="py-1.5 text-[12px] leading-5 text-white/50">
                   {shown === "current" && prev
                     ? <>Lượt trước #{prev.id} ({clock(prev.startedAt)} – {clock(prev.endedAt)}, {num(prev.catches)} con) đã kết thúc vì nghỉ hơn 5 phút. Xem lại trong Thống kê.</>
-                    : "Chưa có con nào. Câu được là hiện ở đây."}
+                    : "Chưa câu được con nào."}
                 </li>
               )}
               {recent.map((c) => (

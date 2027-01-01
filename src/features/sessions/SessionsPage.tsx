@@ -5,7 +5,8 @@ import type { Manual, ManualDetail } from "../../services/types";
 import { clock, dayDate, dayKeyText, dayMonth, duration, modeText, num, num1, range, weekday, xu } from "../../lib/format";
 import { Button, Card, CardTitle, Empty, Pill, cx } from "../../components/ui/kit";
 import { CatchTable, MetricCard, SpeciesTable } from "../../components/ui/fishing";
-import { IconCopy, IconFlag, IconSearch, IconStop } from "../../components/ui/icons";
+import { IconCopy, IconFlag, IconSearch, IconStop, IconTrash } from "../../components/ui/icons";
+import { askDeleteCatch, askDeleteManual } from "../records";
 
 function statePill(m: Manual) {
   if (m.state === "open") return <Pill tone="success">Đang mở</Pill>;
@@ -24,11 +25,12 @@ function groupLabel(dayKey: string, todayKey?: string) {
   return dayKeyText(dayKey);
 }
 
-function Detail({ id }: { id: number }) {
+function Detail({ id, onDeleted }: { id: number; onDeleted: () => void }) {
   const { revision, openDialog, toast } = useApp();
-  const [d, setD] = useState<ManualDetail | null>(null);
+  const [d, setD] = useState<ManualDetail | null | undefined>(undefined);
   useEffect(() => { api.manualDetail(id).then(setD).catch(console.error); }, [id, revision]);
-  if (!d) return <Empty title="Đang tải…" />;
+  if (d === undefined) return <Empty title="Đang tải…" />;
+  if (d === null) return <Empty title="Lượt câu này không còn" />;
   const m = d.session;
   const s = m.summary;
   const soup = m.value.mode !== "raw";
@@ -48,12 +50,13 @@ function Detail({ id }: { id: number }) {
           </div>
           {m.state === "open" && <Button variant="danger-outline" onClick={() => openDialog("close-session")}><IconStop size={12} /> Kết thúc lượt câu</Button>}
           <Button onClick={copy}><IconCopy size={14} /> Sao chép kết quả</Button>
+          <Button variant="ghost" title="Xóa lượt câu" aria-label="Xóa lượt câu" onClick={() => askDeleteManual(m, onDeleted)}><IconTrash size={15} /></Button>
         </div>
       </Card>
       <div className="grid grid-cols-4 gap-3">
         <MetricCard label="Số cá" value={num(s.catches)} unit="con" sub={`${s.gold} vàng · ${s.purple} tím · ${s.normal} thường`} />
         <MetricCard label="Tiền (trung bình)" value={num(m.value.value.avg)} unit="Xu" sub={range(m.value.value.min, m.value.value.max)} />
-        <MetricCard label="Cá mỗi giờ" value={m.fishPerWallHour != null ? num1(m.fishPerWallHour) : "–"} unit="con/giờ" sub="theo giờ đồng hồ" />
+        <MetricCard label="Cá mỗi giờ" value={m.fishPerWallHour != null ? num1(m.fishPerWallHour) : "–"} unit="con/giờ" sub="tính từ lúc mở" />
         <MetricCard label="Số loài" value={num(s.species)} unit="loài" sub="trong lượt câu" />
       </div>
       <Card>
@@ -79,7 +82,7 @@ function Detail({ id }: { id: number }) {
       {d.stats.species.length > 0 && <Card><CardTitle>Loài trong lượt câu</CardTitle><SpeciesTable species={d.stats.species} /></Card>}
       <Card>
         <CardTitle>Từng con trong lượt câu</CardTitle>
-        {d.stats.catches.length ? <CatchTable catches={d.stats.catches} /> : <Empty title="Chưa có con nào trong lượt câu" />}
+        {d.stats.catches.length ? <CatchTable catches={d.stats.catches} onDelete={askDeleteCatch} /> : <Empty title="Chưa có con nào trong lượt câu" />}
       </Card>
       <Card accent>
         <CardTitle right={<Button variant="primary" size="md" onClick={copy}>Sao chép</Button>}>Kết quả để gửi khách</CardTitle>
@@ -96,7 +99,10 @@ export default function SessionsPage() {
   const [selected, setSelected] = useState<number | null>(focusManual);
   useEffect(() => { api.manualList(200).then(setList).catch(console.error); }, [revision]);
   useEffect(() => { if (focusManual) setSelected(focusManual); }, [focusManual]);
-  useEffect(() => { if (selected == null && list?.length) setSelected(list[0].id); }, [list, selected]);
+  // Pick the newest lượt câu when none is chosen or the chosen one was deleted.
+  useEffect(() => {
+    if (list && (selected == null || !list.some((m) => m.id === selected))) setSelected(list[0]?.id ?? null);
+  }, [list, selected]);
   const groups = useMemo(() => {
     const out: { label: string; items: Manual[] }[] = [];
     for (const m of (list ?? []).filter((m) => m.label.toLowerCase().includes(query.toLowerCase()))) {
@@ -113,7 +119,7 @@ export default function SessionsPage() {
           title={today?.manual ? "Đang có lượt câu mở. Kết thúc lượt đó trước." : undefined}>
           <IconFlag size={14} /> Mở lượt câu mới
         </Button>
-        <p className="text-[12px] text-muted">Lượt câu bạn tự mở và tự kết thúc, để đếm riêng cá và tiền cho một buổi hay một khách. Các lượt app tự chia nằm ở tab Thống kê.</p>
+        <p className="text-[12px] text-muted">Lượt câu do bạn tự mở và kết thúc, để đếm riêng cá và tiền cho một buổi hay một khách. Các lượt app tự chia nằm ở tab Thống kê.</p>
         <div className="flex h-[34px] items-center gap-2 rounded-btn border border-line bg-surface px-3">
           <IconSearch size={15} className="text-muted" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo tên lượt câu…"
@@ -135,7 +141,7 @@ export default function SessionsPage() {
         ))}
       </div>
       <div className="min-w-0">
-        {selected != null ? <Detail id={selected} /> : <Empty title="Chọn một lượt câu để xem" />}
+        {selected != null ? <Detail id={selected} onDeleted={() => setSelected(null)} /> : <Empty title="Chọn một lượt câu để xem" />}
       </div>
     </div>
   );

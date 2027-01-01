@@ -51,11 +51,11 @@ pub enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Error::Io(e) => write!(f, "lỗi đọc ghi file: {e}"),
-            Error::Http(e) => write!(f, "không tải được: {e}"),
-            Error::Hash { .. } => write!(f, "gói tải về bị sai hoặc hỏng (mã SHA-256 không khớp)"),
-            Error::Zip(e) => write!(f, "không giải nén được: {e}"),
-            Error::NoSource => write!(f, "chưa có địa chỉ tải gói hình"),
+            Error::Io(e) => write!(f, "không ghi được vào ổ đĩa ({e})"),
+            Error::Http(e) => write!(f, "không tải được, hãy kiểm tra mạng rồi thử lại ({e})"),
+            Error::Hash { .. } => write!(f, "file tải về bị lỗi, hãy thử lại"),
+            Error::Zip(e) => write!(f, "file tải về bị lỗi, hãy thử lại ({e})"),
+            Error::NoSource => write!(f, "bản này không tải được hình cá"),
         }
     }
 }
@@ -165,7 +165,7 @@ fn fetch(
         }
         done += n as u64;
         if done > size {
-            return Err(Error::Http("gói lớn hơn kích thước đã ghim".into()));
+            return Err(Error::Http("file lớn hơn dự kiến".into()));
         }
         hasher.update(&buf[..n]);
         out.write_all(&buf[..n])?;

@@ -33,6 +33,9 @@ export const IconClock = (p: P) => (
 export const IconTrend = (p: P) => (
   <Svg {...p}><path d="M3 17l6-6 4 4 7-7M15 8h5v5" /></Svg>
 );
+export const IconTrash = (p: P) => (
+  <Svg {...p}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></Svg>
+);
 export const IconCopy = (p: P) => (
   <Svg {...p}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h8" /></Svg>
 );

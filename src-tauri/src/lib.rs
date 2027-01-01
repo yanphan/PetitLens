@@ -227,7 +227,9 @@ async fn update_check(
     handle: AppHandle,
     pending: State<'_, PendingUpdate>,
 ) -> CmdResult<Option<UpdateDto>> {
-    let found = handle.updater().map_err(err)?.check().await.map_err(err)?;
+    let found = handle.updater().map_err(err)?.check().await.map_err(|e| {
+        format!("không kết nối được máy chủ cập nhật, hãy kiểm tra mạng rồi thử lại ({e})")
+    })?;
     let dto = found.as_ref().map(|u| UpdateDto {
         version: u.version.clone(),
         current: u.current_version.clone(),
@@ -249,7 +251,7 @@ async fn update_install(handle: AppHandle, pending: State<'_, PendingUpdate>) ->
         .lock()
         .expect("update lock")
         .take()
-        .ok_or_else(|| "Chưa có bản cập nhật, hãy kiểm tra lại.".to_string())?;
+        .ok_or_else(|| "hãy bấm Kiểm tra cập nhật trước".to_string())?;
     let mut done = 0u64;
     let mut shown = u64::MAX;
     let result = update
@@ -271,7 +273,7 @@ async fn update_install(handle: AppHandle, pending: State<'_, PendingUpdate>) ->
     if let Err(e) = result {
         // Keep the update so that "Thử lại" works without a new check.
         *pending.0.lock().expect("update lock") = Some(update);
-        return Err(err(e));
+        return Err(format!("không tải hoặc cài được bản mới ({e})"));
     }
     Ok(())
 }
@@ -381,6 +383,38 @@ fn serve_image(handle: &AppHandle, path: &str) -> tauri::http::Response<Vec<u8>>
 }
 
 /// Tells every window (main and overlay) that lượt câu or price settings changed.
+/// Deletes one catch (a misread, for example).
+#[tauri::command]
+fn delete_catch(handle: AppHandle, app: State<'_, App>, id: i64) -> CmdResult<bool> {
+    let done = app.storage().delete_catch(id).map_err(err)?;
+    data_changed(&handle);
+    Ok(done)
+}
+
+/// Deletes an automatic lượt and its catches; returns how many catches went.
+#[tauri::command]
+fn delete_auto_session(handle: AppHandle, app: State<'_, App>, id: i64) -> CmdResult<usize> {
+    let n = app.storage().delete_fishing_session(id).map_err(err)?;
+    data_changed(&handle);
+    Ok(n)
+}
+
+/// Deletes a manual lượt câu; its catches stay in the day's totals.
+#[tauri::command]
+fn delete_manual(handle: AppHandle, app: State<'_, App>, id: i64) -> CmdResult<bool> {
+    let done = app.storage().delete_manual_session(id).map_err(err)?;
+    data_changed(&handle);
+    Ok(done)
+}
+
+/// Deletes every fishing record.
+#[tauri::command]
+fn delete_all_fishing(handle: AppHandle, app: State<'_, App>) -> CmdResult<()> {
+    app.storage().delete_all_fishing().map_err(err)?;
+    data_changed(&handle);
+    Ok(())
+}
+
 fn data_changed(handle: &AppHandle) {
     let _ = handle.emit("data://changed", ());
 }
@@ -733,6 +767,10 @@ pub fn run() {
             serve_image(ctx.app_handle(), request.uri().path())
         })
         .invoke_handler(tauri::generate_handler![
+            delete_catch,
+            delete_auto_session,
+            delete_manual,
+            delete_all_fishing,
             update_check,
             update_install,
             images_status,

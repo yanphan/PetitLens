@@ -93,12 +93,30 @@ export function PriceModePicker({ value, onChange }: { value: ModeParts; onChang
   return (
     <div className="flex flex-col gap-2">
       {opt(!value.soup, "Bán sống", "Mỗi con bán theo giá cá.", () => onChange({ ...value, soup: false }))}
-      {LEVELS.map((l) => opt(value.soup && value.level === l.level, `Nấu Súp Cá Theo Mùa ${l.label}`,
-        "Mỗi nồi 2 con, giá nồi bằng tổng giá 2 con nhân hệ số cấp nấu. Con lẻ và loài không nấu được bán sống.",
-        () => onChange({ ...value, soup: true, level: l.level })))}
-      <div className={cx("pt-1", !value.soup && "pointer-events-none opacity-45")}>
-        <Checkbox checked={value.normalOnly} onChange={(normalOnly) => onChange({ ...value, normalOnly })}
-          label="Chỉ nấu cá thường (giữ cá tím, cá vàng để bán sống)" />
+      <div className={cx("rounded-card border p-3 transition",
+        value.soup ? "border-brand bg-brand-soft" : "border-line hover:bg-surface2")}>
+        <button className="w-full text-left" onClick={() => onChange({ ...value, soup: true })}>
+          <p className={cx("text-[14px] font-semibold", value.soup && "text-brand")}>Nấu Súp Cá Theo Mùa</p>
+          <p className="text-[12px] text-ink2">
+            Mỗi nồi dùng 2 con, bán được tổng giá 2 con nhân hệ số theo cấp nấu. Con lẻ và loài không nấu được tính bán sống.
+          </p>
+        </button>
+        <div className="mt-2.5 flex items-center gap-2">
+          <span className="text-[12px] text-muted">Cấp nấu</span>
+          {LEVELS.map((l) => (
+            <button key={l.level} onClick={() => onChange({ ...value, soup: true, level: l.level })}
+              className={cx("rounded-full border px-3 py-1 text-[12px] font-semibold transition",
+                value.soup && value.level === l.level
+                  ? "border-brand bg-brand text-on-brand"
+                  : "border-line text-ink2 hover:bg-surface2")}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+        <div className={cx("pt-2.5", !value.soup && "pointer-events-none opacity-45")}>
+          <Checkbox checked={value.normalOnly} onChange={(normalOnly) => onChange({ ...value, normalOnly })}
+            label="Chỉ nấu cá thường (giữ cá tím, cá vàng để bán sống)" />
+        </div>
       </div>
     </div>
   );
@@ -121,7 +139,7 @@ function PriceMode() {
       footer={<><Button onClick={close}>Huỷ</Button><Button variant="primary" onClick={save}>Lưu</Button></>}>
       {value && <PriceModePicker value={value} onChange={setValue} />}
       <p className="mt-3 text-[12px] text-muted">
-        App không đọc được số sao nên mỗi số tiền có 3 mức: thấp nhất (mọi con 1 sao), trung bình (tỷ lệ giả định 65/30/5) và cao nhất (mọi con 3 sao).
+        App không đọc được số sao của cá, nên mỗi số tiền có 3 mức: thấp nhất (mọi con 1 sao), cao nhất (mọi con 3 sao) và trung bình (giả định 65% con 1 sao, 30% con 2 sao, 5% con 3 sao).
       </p>
     </Dialog>
   );

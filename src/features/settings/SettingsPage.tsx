@@ -6,6 +6,8 @@ import { Button, Card, CardTitle, Pill, Segmented, Toggle } from "../../componen
 import { OPACITY_KEY, readOpacity } from "../overlay/Overlay";
 import { PriceModePicker } from "../sessions/dialogs";
 import { useUpdate } from "../../stores/update";
+import { askDeleteAll } from "../records";
+import { IconTrash } from "../../components/ui/icons";
 
 export default function SettingsPage() {
   const { theme, setTheme, bump, toast, status, overlay, images } = useApp();
@@ -28,8 +30,8 @@ export default function SettingsPage() {
         <CardTitle right={<Button variant="primary" size="md" disabled={!dirty} onClick={save}>Lưu</Button>}>Cách tính tiền</CardTitle>
         {mode && <PriceModePicker value={mode} onChange={setMode} />}
         <p className="mt-3 text-[12px] text-muted">
-          Mỗi số tiền có 3 mức: thấp nhất (mọi con 1 sao), trung bình (tỷ lệ sao giả định 65% 1 sao, 30% 2 sao, 5% 3 sao)
-          và cao nhất (mọi con 3 sao). Giá 2 sao bằng giá 1 sao ×1,1, giá 3 sao ×1,3.
+          App không đọc được số sao của cá, nên mỗi số tiền có 3 mức: thấp nhất (mọi con 1 sao), cao nhất (mọi con 3 sao)
+          và trung bình (giả định 65% con 1 sao, 30% con 2 sao, 5% con 3 sao).
         </p>
       </Card>
       <div className="flex flex-col gap-5">
@@ -40,7 +42,7 @@ export default function SettingsPage() {
         </Card>
         <Card>
           <CardTitle right={<Toggle checked={overlay} onChange={(v) => void api.overlaySet(v)} />}>Mini Overlay</CardTitle>
-          <p className="text-[13px] text-ink2">Cửa sổ nhỏ luôn nằm trên game, hiện lượt câu đang mở, lượt tự động mới nhất hoặc cả ngày: số cá, tiền, tốc độ, thời gian và 3 con vừa câu. Kéo thanh tiêu đề để di chuyển, app nhớ vị trí. Bật nhanh từ nút ở đầu trang hoặc menu khay.</p>
+          <p className="text-[13px] text-ink2">Khung nhỏ luôn nổi trên game, hiện số cá, tiền và 3 con vừa câu. Kéo thanh trên cùng để di chuyển khung.</p>
           <label className="mt-3 flex items-center gap-3 text-[13px] text-ink2">
             Độ đậm nền
             <input type="range" min={40} max={100} step={5} value={opacity} className="flex-1 accent-[var(--brand)]"
@@ -55,21 +57,19 @@ export default function SettingsPage() {
             Hình cá
           </CardTitle>
           <p className="text-[13px] text-ink2">
-            Hình cá không nằm trong bộ cài mà được tải về một lần sau khi cài
-            {images?.size ? ` (gói ${(images.size / 1048576).toFixed(1)} MB, kiểm tra mã SHA-256 trước khi dùng)` : ""}.
-            Chưa có hình thì app vẫn đếm bình thường, chỉ hiện biểu tượng cá đơn giản.
+            Hình cá được tải về một lần sau khi cài{images?.size ? ` (${(images.size / 1048576).toFixed(1)} MB)` : ""}.
+            Chưa có hình thì app vẫn đếm cá bình thường.
           </p>
           {images?.error && <p className="mt-2 text-[12px] text-warning">{images.error}</p>}
           {images && (images.state === "missing" || images.state === "error") && (
             <Button className="mt-3" size="md" onClick={() => void api.imagesDownload()}>Tải hình cá</Button>
           )}
-          {images?.state === "unavailable" && <p className="mt-2 text-[12px] text-muted">Bản này chưa có địa chỉ tải gói hình.</p>}
+          {images?.state === "unavailable" && <p className="mt-2 text-[12px] text-muted">Bản này không tải được hình cá.</p>}
         </Card>
         <Card>
           <CardTitle right={<Toggle checked={upd.auto} onChange={upd.setAuto} />}>Cập nhật</CardTitle>
           <p className="text-[13px] text-ink2">
-            Đang dùng PetitLens {upd.version || "…"}. Khi bật, app hỏi GitHub có bản mới không lúc mở app và 6 giờ một lần.
-            Có bản mới thì app hỏi bạn trước khi cập nhật.
+            Đang dùng PetitLens {upd.version || "…"}. Khi bật, app tự kiểm tra bản mới lúc mở và 6 giờ một lần, rồi hỏi bạn trước khi cập nhật.
           </p>
           <div className="mt-3 flex items-center gap-3">
             <Button size="md" disabled={upd.state === "checking" || upd.state === "installing"} onClick={() => void upd.check(true)}>
@@ -85,10 +85,10 @@ export default function SettingsPage() {
         <Card>
           <CardTitle>Game</CardTitle>
           <ul className="flex flex-col gap-2 text-[13px] text-ink2">
-            <li>App đọc màn hình của cửa sổ <b className="text-ink">PetitPlanet.exe</b>, không gửi phím hay chuột vào game.</li>
-            <li>Nên để game ở chế độ <b className="text-ink">Toàn màn hình (Không viền)</b>. Ở chế độ Cửa sổ vẫn đếm cá nhưng không đọc được UID.</li>
-            <li>Game ở phía sau cửa sổ khác vẫn đếm được. Game thu nhỏ thì tạm dừng.</li>
-            <li>Đóng cửa sổ app thì app vẫn chạy ở khay hệ thống. Thoát hẳn bằng menu chuột phải ở khay.</li>
+            <li>App chỉ nhìn màn hình game, không bấm phím hay chuột thay bạn.</li>
+            <li>Nên để game ở chế độ <b className="text-ink">Toàn màn hình</b>. Chế độ Cửa sổ vẫn đếm được cá nhưng không đọc được UID.</li>
+            <li>Game bị cửa sổ khác che vẫn đếm được. Game thu nhỏ thì app tạm dừng.</li>
+            <li>Đóng cửa sổ thì app vẫn chạy dưới khay hệ thống (góc phải thanh tác vụ). Muốn thoát hẳn, chuột phải vào biểu tượng ở khay và chọn Thoát.</li>
             {status?.uid && <li>UID đọc được gần nhất: ···{status.uid.slice(-3)}</li>}
           </ul>
         </Card>
@@ -96,9 +96,16 @@ export default function SettingsPage() {
           <CardTitle>Ngày chơi và lượt câu</CardTitle>
           <ul className="flex flex-col gap-2 text-[13px] text-ink2">
             <li>Ngày chơi bắt đầu lúc 06:00. Cá câu lúc 2 giờ sáng tính vào ngày hôm trước.</li>
-            <li>App tự chia cá thành các lượt tự động: nghỉ hơn 5 phút thì sang lượt mới. Thời gian câu cộng các khoảng giữa hai con liên tiếp và 30 giây cho con đầu tiên.</li>
-            <li>Lượt câu bạn tự mở tính theo giờ đồng hồ, từ lúc mở đến lúc kết thúc.</li>
+            <li>Lượt tự động: app tự chia các lần câu, nghỉ hơn 5 phút thì tính sang lượt mới. Thời gian câu chỉ tính lúc đang câu.</li>
+            <li>Lượt câu: do bạn tự mở và kết thúc, tính theo giờ đồng hồ. Quên kết thúc thì lượt tự kết thúc lúc 06:00.</li>
           </ul>
+        </Card>
+        <Card>
+          <CardTitle>Dữ liệu</CardTitle>
+          <p className="text-[13px] text-ink2">
+            Dữ liệu chỉ lưu trên máy này. Muốn xóa một con cá hay một lượt, rê chuột vào dòng đó trong Thống kê hoặc Lượt câu rồi bấm biểu tượng thùng rác.
+          </p>
+          <Button className="mt-3" size="md" variant="danger-outline" onClick={askDeleteAll}><IconTrash size={14} /> Xóa toàn bộ dữ liệu câu cá</Button>
         </Card>
       </div>
     </div>

@@ -7,6 +7,7 @@ use petitlens_domain::catalog::CatalogEntry;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
 
+mod delete;
 mod fishing;
 mod manual;
 

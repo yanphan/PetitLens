@@ -88,7 +88,7 @@ export function statusInfo(s: Status | null): { tone: "success" | "warning" | "d
     case "no_game":
       return { tone: "muted", text: "Chưa thấy game" };
     case "error":
-      return { tone: "danger", text: "Lỗi đọc màn hình" };
+      return { tone: "danger", text: "Không đọc được màn hình" };
     default:
       return { tone: "muted", text: "Đang khởi động" };
   }
@@ -111,7 +111,7 @@ export function PageHeader({ title }: { title: string }) {
         </button>
       )}
       {status?.state === "watching" && (
-        <span className="text-[13px] text-ink2">{status.windowed ? "Cửa sổ" : "Toàn màn hình"}</span>
+        <span className="text-[13px] text-ink2">{status.windowed ? "Game: Cửa sổ" : "Game: Toàn màn hình"}</span>
       )}
       {status?.uid && <span className="text-[13px] text-ink2">UID ···{status.uid.slice(-3)}</span>}
       <button onClick={() => void api.overlaySet(!overlay)} title="Cửa sổ nhỏ luôn nằm trên game"
@@ -136,7 +136,7 @@ export function ImagesStrip() {
     : images.state === "missing"
       ? `Chưa có hình cá (gói ${(images.size / MB).toFixed(1)} MB)`
       : images.stage === "extract" ? `Đang giải nén hình cá… ${pct}%`
-        : images.stage === "verify" ? "Đang kiểm tra gói hình…"
+        : images.stage === "verify" ? "Đang kiểm tra hình cá…"
           : `Đang tải hình cá… ${(images.done / MB).toFixed(1)} / ${(images.total / MB).toFixed(1)} MB`;
   return (
     <div className={cx("mx-8 mb-3 flex h-10 shrink-0 items-center gap-3 rounded-[14px] px-4 text-[13px] ring-1",

@@ -20,9 +20,9 @@ function GameBanner() {
   if (!status || status.state === "watching" || status.state === "starting") return null;
   const info = statusInfo(status);
   const text = {
-    no_game: "Mở Petit Planet, app sẽ tự đếm mỗi khi có toast cá. Nên để game ở chế độ Toàn màn hình để đọc được UID.",
-    minimized: "Game đang thu nhỏ nên không có hình để đọc. Mở lại cửa sổ game là app đếm tiếp.",
-    error: status.message ?? "Không đọc được màn hình game. App sẽ tự thử lại sau vài giây.",
+    no_game: "Mở Petit Planet và câu cá như bình thường, app sẽ tự đếm. Để game ở chế độ Toàn màn hình thì app đọc được cả UID.",
+    minimized: "Game đang thu nhỏ nên app tạm dừng đếm. Mở lại cửa sổ game là app đếm tiếp.",
+    error: "Không đọc được màn hình game, app sẽ tự thử lại sau vài giây.",
   }[status.state as "no_game" | "minimized" | "error"];
   return (
     <div className={cx("flex items-center gap-2.5 rounded-[14px] px-4 py-2.5 text-[13px] ring-1 ring-line/60",
@@ -55,7 +55,7 @@ function OpenManual({ m }: { m: Manual }) {
         </div>
         <div>
           <p className="text-[32px] font-bold leading-none tabular">{m.fishPerWallHour != null ? num1(m.fishPerWallHour) : "–"}</p>
-          <p className="mt-1 text-[13px] text-ink2">con/giờ (giờ đồng hồ)</p>
+          <p className="mt-1 text-[13px] text-ink2">con/giờ, tính từ lúc mở</p>
         </div>
       </div>
       <div className="mt-4 flex items-center gap-3">
@@ -103,8 +103,7 @@ function NoManual({ last, today }: { last: Manual | null; today: TodayView }) {
             <div>
               <h2 className="text-[15px] font-semibold">Chưa có lượt câu nào đang mở</h2>
               <p className="text-[13px] text-ink2">
-            Câu cho khách hay muốn đếm riêng một buổi? Mở lượt câu để đếm số cá và tiền từ lúc này.
-            Lượt câu chạy đến khi bạn kết thúc, hoặc tự kết thúc lúc 06:00.
+            Câu cho khách hay muốn đếm riêng một buổi? Mở lượt câu để đếm cá và tiền từ lúc này đến khi bạn kết thúc.
               </p>
             </div>
           </div>
@@ -158,7 +157,7 @@ function Hero({ today }: { today: TodayView }) {
           </div>
         </div>
 
-        <div key={latest?.id ?? "none"} className={cx("relative flex w-[300px] shrink-0 items-center gap-4 rounded-[20px] bg-white/95 p-3.5 pr-5 text-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)]", fresh && "pop")}>
+        <div key={latest?.id ?? "none"} className={cx("relative flex w-[300px] shrink-0 items-center gap-4 rounded-[20px] bg-surface/95 p-3.5 pr-5 text-ink shadow-[0_10px_24px_-12px_rgba(0,0,0,.45)]", fresh && "pop")}>
           {latest ? (
             <>
               <span className="bob"><FishAvatar itemId={latest.itemId} quality={latest.quality} size={62} /></span>
@@ -176,8 +175,8 @@ function Hero({ today }: { today: TodayView }) {
             <>
               <span className="bob flex size-[62px] items-center justify-center rounded-[14px] bg-brand-soft text-brand"><IconFish size={30} /></span>
               <div>
-                <p className="text-[15px] font-bold">Đang chờ con đầu tiên</p>
-                <p className="text-[12px] text-ink2">Câu được cá là nó hiện ở đây.</p>
+                <p className="text-[15px] font-bold">Chưa câu được con nào</p>
+                <p className="text-[12px] text-ink2">Con cá vừa câu sẽ hiện ở đây.</p>
               </div>
             </>
           )}
@@ -207,12 +206,12 @@ export default function TodayPage() {
             : null}
           sub={`${s.gold} vàng · ${s.purple} tím · ${s.normal} thường`} />
         <MetricCard icon={<span className="text-[11px] font-extrabold">Xu</span>} accent="bg-gold-soft text-gold"
-          label={<span title="Tiền hôm nay, trung bình theo tỷ lệ sao giả định 65/30/5">Tiền</span>}
+          label={<span title="Trung bình, giả định 65% con 1 sao, 30% con 2 sao, 5% con 3 sao">Tiền</span>}
           right={<span className="rounded-full bg-surface2 px-2 py-0.5 text-[12px]">{modeText(today.value.mode)}</span>}
           value={num(today.value.value.avg)} unit="Xu"
           sub={`Thấp nhất ${num(today.value.value.min)} · Cao nhất ${num(today.value.value.max)}`} />
         <MetricCard icon={<IconTrend size={16} />} accent="bg-coral-soft text-coral" label="Cá mỗi giờ"
-          value={s.fishPerHour != null ? num1(s.fishPerHour) : "–"} unit="con/giờ" sub="Tính lúc đang câu" />
+          value={s.fishPerHour != null ? num1(s.fishPerHour) : "–"} unit="con/giờ" sub="Chỉ tính lúc đang câu" />
         <MetricCard icon={<IconClock size={16} />} accent="bg-sky-soft text-sky" label="Thời gian câu" value={duration(s.activeSecs * 1000)}
           sub={`${s.sessions} lượt tự động hôm nay`} />
       </div>
@@ -235,7 +234,7 @@ export default function TodayPage() {
           </>}>Vừa câu được</CardTitle>
           {today.recent.length
             ? <CatchRows catches={today.recent} newestId={lastCatch?.id} />
-            : <Empty title="Chưa có con nào hôm nay">Câu được cá là con đó hiện ở đây sau khoảng nửa giây.</Empty>}
+            : <Empty title="Chưa có con nào hôm nay">Con cá câu được sẽ hiện ở đây.</Empty>}
         </Card>
       </div>
 

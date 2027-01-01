@@ -7,6 +7,9 @@ export type Theme = "light" | "dark" | "system";
 
 interface ToastMsg { id: number; text: string; action?: { label: string; run: () => void } }
 
+/** A yes/no question before something that cannot be undone. */
+export interface Confirm { title: string; body: string; action: string; run: () => Promise<void> }
+
 interface AppState {
   tab: Tab;
   /** Manual session to show when switching to the Lượt câu tab. */
@@ -22,6 +25,8 @@ interface AppState {
   navCollapsed: boolean;
   toasts: ToastMsg[];
   dialog: null | "open-session" | "close-session" | "price-mode";
+  confirm: Confirm | null;
+  ask: (c: Confirm | null) => void;
   setTab: (tab: Tab, focusManual?: number | null) => void;
   setTheme: (t: Theme) => void;
   toggleNav: () => void;
@@ -56,6 +61,8 @@ export const useApp = create<AppState>((set, get) => ({
   navCollapsed: localStorage.getItem("navCollapsed") === "1",
   toasts: [],
   dialog: null,
+  confirm: null,
+  ask: (confirm) => set({ confirm }),
   setTab: (tab, focusManual = null) => set({ tab, focusManual }),
   setTheme: (theme) => {
     localStorage.setItem("theme", theme);

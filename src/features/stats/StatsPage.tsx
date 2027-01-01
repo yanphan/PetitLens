@@ -7,7 +7,8 @@ import { Button, Card, CardTitle, Checkbox, Delta, Empty, Segmented, Select, cx 
 
 /** A gap longer than this ends an automatic lượt (same rule as the counter). */
 const GAP_MS = 5 * 60_000;
-import { CatchRows, CatchTable, FishCell, MetricCard, QualityText, Td, Th } from "../../components/ui/fishing";
+import { CatchRows, CatchTable, DeleteButton, FishCell, MetricCard, QualityText, Td, Th } from "../../components/ui/fishing";
+import { askDeleteAuto, askDeleteCatch } from "../records";
 import { DayBars, Donut, HourBars, cycleLabel } from "../../components/charts/charts";
 import { IconClock, IconFish, IconSearch, IconTrend } from "../../components/ui/icons";
 import { FishPicture } from "../../components/ui/FishPicture";
@@ -125,7 +126,10 @@ export default function StatsPage() {
       <p className="-mt-3 text-[12px] text-muted">
         Ngày chơi tính từ 06:00 · Đang xem: {rangeText}
         {preset !== "current" && sessionId != null && <button className="ml-2 font-semibold text-brand hover:underline" onClick={() => setSessionId(null)}>Xem cả kỳ</button>}
-        {preset !== "current" && <span className="ml-2">· Lịch sử các lượt tự động nằm trong bảng bên dưới.</span>}
+        {preset !== "current" && sessionId != null && autos.some((a) => a.id === sessionId) && (
+          <button className="ml-3 font-semibold text-danger hover:underline"
+            onClick={() => askDeleteAuto(autos.find((a) => a.id === sessionId)!, () => setSessionId(null))}>Xóa lượt này</button>
+        )}
       </p>
 
       {preset === "current" && liveId === -1 ? (
@@ -134,8 +138,8 @@ export default function StatsPage() {
             <span className="bob flex h-12 items-center"><FishPicture itemId={41006} fallbackSize={34} className="h-12 opacity-50 grayscale-[.6]" /></span>
             <p className="text-[16px] font-bold">Chưa có lượt nào đang câu</p>
             <p className="max-w-[460px] text-[13px] text-ink2">
-              Câu con tiếp theo là lượt mới bắt đầu, số liệu hiện ở đây ngay.
-              Nghỉ hơn 5 phút thì lượt đang câu kết thúc và trang này về trống.
+              Câu con tiếp theo là bắt đầu lượt mới.
+              Nghỉ hơn 5 phút thì lượt kết thúc và trang này trống lại.
             </p>
             {latest && (
               <div className="mt-3 flex items-center gap-3 rounded-[14px] bg-surface2 px-4 py-3 text-left text-[13px] ring-1 ring-line/60">
@@ -147,7 +151,7 @@ export default function StatsPage() {
           </div>
         </Card>
       ) : s.catches === 0 ? (
-        <Card><Empty title="Chưa có cá trong khoảng này">Chọn khoảng thời gian khác, hoặc đi câu thôi. Mỗi con câu được sẽ hiện ở đây.</Empty></Card>
+        <Card><Empty title="Chưa có cá trong khoảng này">Chọn khoảng thời gian khác để xem.</Empty></Card>
       ) : (
         <>
           <div className="grid grid-cols-5 gap-3">
@@ -219,7 +223,7 @@ export default function StatsPage() {
               {!soup && <div className="flex items-center rounded-card border border-dashed border-line p-4 text-[13px] text-ink2">Chọn “Súp” ở thanh lọc để so với giá nấu Súp Cá Theo Mùa.</div>}
             </div>
             {soup && <p className="mt-3 text-[13px]">{num(view.value.pots)} nồi súp ({num(view.value.pots * 2)} con) · {num(view.value.soldRaw)} con bán sống (loài không nấu được, con lẻ{mode.normalOnly ? ", cá tím và vàng" : ""})</p>}
-            <p className="mt-2 text-[12px] text-muted">Tiền tính theo giá bán 1 sao (thấp nhất), 3 sao (cao nhất) và tỷ lệ giả định 65/30/5 (trung bình). Súp: mỗi nồi 2 con, giá nồi bằng tổng giá 2 con nhân hệ số cấp nấu.</p>
+            <p className="mt-2 text-[12px] text-muted">Thấp nhất: mọi con 1 sao. Cao nhất: mọi con 3 sao. Trung bình: giả định 65% con 1 sao, 30% con 2 sao, 5% con 3 sao. Mỗi nồi súp nấu từ 2 con, giá nồi bằng tổng giá 2 con nhân hệ số.</p>
           </Card>
 
           <Card>
@@ -254,14 +258,19 @@ export default function StatsPage() {
                 <thead><tr><Th>Lượt</Th><Th>Ngày</Th><Th>Giờ</Th><Th right>Thời gian câu</Th><Th right>Số cá</Th><Th right>Tiền bán sống (thấp nhất)</Th><Th right /></tr></thead>
                 <tbody>
                   {inRange.slice(0, 50).map((a) => (
-                    <tr key={a.id}>
+                    <tr key={a.id} className="group hover:bg-surface2/50">
                       <Td className="text-ink2">#{a.id}</Td>
                       <Td>{dayKeyText(a.dayKey)}</Td>
                       <Td>{clock(a.startedAt)} – {clock(a.endedAt)}</Td>
                       <Td right>{duration(a.activeSecs * 1000)}</Td>
                       <Td right>{num(a.catches)}</Td>
                       <Td right>{xu(a.minValue)}</Td>
-                      <Td right><button className="font-semibold text-brand hover:underline" onClick={() => setSessionId(a.id)}>Xem</button></Td>
+                      <Td right className="py-1">
+                        <span className="inline-flex items-center gap-1">
+                          <button className="px-1 font-semibold text-brand hover:underline" onClick={() => setSessionId(a.id)}>Xem</button>
+                          <DeleteButton title="Xóa lượt này và cá trong lượt" onClick={() => askDeleteAuto(a)} />
+                        </span>
+                      </Td>
                     </tr>
                   ))}
                 </tbody>
@@ -271,7 +280,7 @@ export default function StatsPage() {
 
           <Card>
             <CardTitle right={view.catches.length < s.catches && <span>{view.catches.length} con gần nhất</span>}>Từng con</CardTitle>
-            <CatchTable catches={view.catches} withDay showManual />
+            <CatchTable catches={view.catches} withDay showManual onDelete={askDeleteCatch} />
           </Card>
         </>
       )}

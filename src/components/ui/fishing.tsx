@@ -4,6 +4,7 @@ import type { Catch, Quality, Species } from "../../services/types";
 import { QUALITY_TEXT, clock, dayMonth, num, range, xu } from "../../lib/format";
 import { FishPicture } from "./FishPicture";
 import { cx } from "./kit";
+import { IconTrash } from "./icons";
 
 const AVATAR_BG: Record<Quality, string> = {
   gold: "bg-gradient-to-br from-gold-soft to-[color-mix(in_srgb,var(--gold)_22%,var(--surface))] ring-gold/45 shadow-[0_0_0_3px_color-mix(in_srgb,var(--gold)_12%,transparent)]",
@@ -107,20 +108,22 @@ export function FishCell({ itemId, quality, name }: { itemId: number; quality: Q
   );
 }
 
-export function CatchTable({ catches, withDay = false, showManual = false }: { catches: Catch[]; withDay?: boolean; showManual?: boolean }) {
+export function CatchTable({ catches, withDay = false, showManual = false, onDelete }:
+  { catches: Catch[]; withDay?: boolean; showManual?: boolean; onDelete?: (c: Catch) => void }) {
   return (
     <table className="w-full border-separate border-spacing-0">
       <thead><tr><Th>{withDay ? "Thời gian" : "Giờ"}</Th><Th>Loài</Th><Th>Phẩm chất</Th><Th right>Giá</Th>
-        {withDay && <Th right>Lượt tự động</Th>}{showManual && <Th>Lượt thủ công</Th>}</tr></thead>
+        {withDay && <Th right>Lượt tự động</Th>}{showManual && <Th>Lượt câu</Th>}{onDelete && <Th className="w-10" />}</tr></thead>
       <tbody>
         {catches.map((c) => (
-          <tr key={c.id} className="hover:bg-surface2/50">
+          <tr key={c.id} className="group hover:bg-surface2/50">
             <Td className="whitespace-nowrap text-ink2">{withDay ? `${dayMonth(c.at)} ${clock(c.at)}` : clock(c.at)}</Td>
             <Td><FishCell itemId={c.itemId} quality={c.quality} name={c.name} /></Td>
             <Td><QualityText quality={c.quality} /></Td>
             <Td right className="whitespace-nowrap">{range(c.priceMin, c.priceMax)} Xu</Td>
             {withDay && <Td right className="text-muted">#{c.sessionId}</Td>}
             {showManual && <Td className="text-muted">{c.manual ?? "—"}</Td>}
+            {onDelete && <Td right className="py-1"><DeleteButton title="Xóa con cá này" onClick={() => onDelete(c)} /></Td>}
           </tr>
         ))}
       </tbody>
@@ -147,3 +150,13 @@ export function SpeciesTable({ species }: { species: Species[] }) {
 }
 
 export const xuShort = xu;
+
+/** Small trash button for a table row. */
+export function DeleteButton({ onClick, title = "Xóa" }: { onClick: () => void; title?: string }) {
+  return (
+    <button title={title} aria-label={title} onClick={onClick}
+      className="rounded-[8px] p-1.5 text-muted opacity-0 transition hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100">
+      <IconTrash size={15} />
+    </button>
+  );
+}

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { startLive, useApp } from "./stores/app";
 import { startUpdates } from "./stores/update";
 import { UpdateDialog } from "./features/update/Update";
+import { ConfirmDialog } from "./features/records";
 import { ImagesStrip, Nav, PageHeader, TitleBar, Toasts } from "./components/shell/Shell";
 import { Dialogs } from "./features/sessions/dialogs";
 import TodayPage from "./features/dashboard/TodayPage";
@@ -32,6 +33,7 @@ export default function App() {
       </div>
       <Dialogs />
       <UpdateDialog />
+      <ConfirmDialog />
       <Toasts />
     </div>
   );

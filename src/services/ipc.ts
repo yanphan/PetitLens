@@ -33,6 +33,10 @@ export const api = {
   overlaySet: (visible: boolean) => call<void>("overlay_set", { visible }),
   overlayCollapse: (collapsed: boolean) => call<void>("overlay_collapse", { collapsed }),
   appVersion: () => getVersion(),
+  deleteCatch: (id: number) => call<boolean>("delete_catch", { id }),
+  deleteAutoSession: (id: number) => call<number>("delete_auto_session", { id }),
+  deleteManual: (id: number) => call<boolean>("delete_manual", { id }),
+  deleteAllFishing: () => call<void>("delete_all_fishing"),
   updateCheck: () => call<UpdateInfo | null>("update_check"),
   updateInstall: () => call<void>("update_install"),
 };

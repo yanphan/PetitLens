@@ -534,6 +534,9 @@ pub fn coins_text(n: i64) -> String {
 }
 
 fn duration_text(ms: i64) -> String {
+    if ms < 60_000 {
+        return format!("{} giây", ms.max(0) / 1000);
+    }
     let mins = ms / 60_000;
     match mins / 60 {
         0 => format!("{mins} phút"),
